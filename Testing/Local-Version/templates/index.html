@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Local News App</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+    }
+    button {
+      padding: 10px 14px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    a {
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .muted {
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <h1>Local News Viewer</h1>
+  <p class="muted">This page calls your local Python backend.</p>
+
+  <button id="refreshBtn">Refresh headlines</button>
+  <div id="newsList">Loading...</div>
+
+  <script>
+    async function loadNews() {
+      const container = document.getElementById("newsList");
+      container.innerHTML = "Loading...";
+
+      try {
+        const response = await fetch("/api/news");
+        const items = await response.json();
+
+        if (!items.length) {
+          container.innerHTML = "<p>No items found.</p>";
+          return;
+        }
+
+        container.innerHTML = items.map(item => `
+          <div class="card">
+            <a href="${item.link}" target="_blank" rel="noopener noreferrer">
+              <strong>${escapeHtml(item.title)}</strong>
+            </a>
+          </div>
+        `).join("");
+      } catch (err) {
+        container.innerHTML = `<p>Failed to load news: ${escapeHtml(String(err))}</p>`;
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadNews);
+    loadNews();
+  </script>
+</body>
+</html>
