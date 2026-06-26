@@ -40,7 +40,12 @@
 
   <button id="refreshBtn">Refresh headlines</button>
   <div id="newsList">Loading...</div>
-
+  <form>
+        <label for="textbox">Enter some text:</label>
+        <input type="text" id="textbox" name="name" placeholder="text here">
+        <button type="button" id="submitBtn">Submit</button>
+        <div id="textList">loading...</div>
+  </form>
   <script>
     async function loadNews() {
       const container = document.getElementById("newsList");
@@ -67,6 +72,46 @@
       }
     }
 
+    /** 
+     * Inserts text to the database from the textbox
+     */
+    async function submitText() {
+      const textbox = document.getElementById("textbox");
+      const textList = document.getElementById("textList");
+      console.log("here: " + textbox.value);
+
+      try {
+        const response = await fetch("/api/text", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ text: textbox.value })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          textList.innerHTML = `<p>Submit failed: ${escapeHtml(errorText)}</p>`;
+          return;
+        }
+
+        const items = await response.json();
+        if (!items.length) {
+          textList.innerHTML = "<p>No items found.</p>";
+          return;
+        }
+
+        textList.innerHTML = items.map(item => `
+          <div class="card">
+            ${escapeHtml(item.words || item)}
+          </div>
+        `).join("");
+      } catch (err) {
+        textList.innerHTML = `<p>Failed to submit text: ${escapeHtml(String(err))}</p>`;
+      }
+    }
+
     function escapeHtml(text) {
       const div = document.createElement("div");
       div.textContent = text;
@@ -75,6 +120,8 @@
 
     document.getElementById("refreshBtn").addEventListener("click", loadNews);
     loadNews();
+
+    document.getElementById("submitBtn").addEventListener("click", submitText);
   </script>
 </body>
 </html>
