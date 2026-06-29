@@ -45,6 +45,7 @@
         <input type="text" id="textbox" name="name" placeholder="text here">
         <button type="button" id="submitBtn">Submit</button>
         <div id="textList">loading...</div>
+        <button type="button" id="logOut">Log Out</button>
   </form>
   <script>
     async function loadNews() {
@@ -78,7 +79,6 @@
     async function submitText() {
       const textbox = document.getElementById("textbox");
       const textList = document.getElementById("textList");
-      console.log("here: " + textbox.value);
 
       try {
         const response = await fetch("/api/text", {
@@ -118,10 +118,22 @@
       return div.innerHTML;
     }
 
+    /** 
+     * Logs the current user out and redirects to the login page
+     */
+    async function logOut() {
+      const response = await fetch("/logout", { method: "POST" });
+      const data = await response.json();
+      if (response.ok && data.redirect) {
+        window.location.href = data.redirect;
+      }
+    }
+    
     document.getElementById("refreshBtn").addEventListener("click", loadNews);
     loadNews();
 
     document.getElementById("submitBtn").addEventListener("click", submitText);
+    document.getElementById("logOut").addEventListener("click", logOut);
   </script>
 </body>
 </html>
