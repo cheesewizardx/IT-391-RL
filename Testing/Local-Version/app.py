@@ -16,29 +16,25 @@ def fetch_headlines():
     headers = {
         "User-Agent": "TinyLocalNewsApp/1.0"
     }
+    all_items = []
+    
     for RSS_URL in RSS_URLS:
         try:
             response = requests.get(RSS_URL, headers=headers, timeout=10)
             response.raise_for_status()
         except requests.RequestException as exc:
-            return [{"title": f"Error fetching news: {exc}", "link": "#"}]
+           continue
 
     soup = BeautifulSoup(response.text, "html.parser")
-
-    items = []
     for item in soup.find_all("item")[:10]:
         title_tag = item.find("title")
         link_tag = item.find("link")
-
-        title = title_tag.get_text(strip=True) if title_tag else "No title"
-        link = link_tag.get_text(strip=True) if link_tag else "#"
-
-        items.append({
-            "title": title,
-            "link": link
+        all_items.append({
+            "title": title_tag.get_text(strip=True) if title_tag else "No title",
+            "link": link_tag.get_text(strip=True) if link_tag else "#"
         })
 
-    return items
+    return all_items
 
 @app.route("/")
 def home():
