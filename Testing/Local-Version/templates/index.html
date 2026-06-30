@@ -45,6 +45,7 @@
     async function loadNews() {
       const container = document.getElementById("newsList");
       container.innerHTML = "Loading...";
+      btn.disabled=true;
 
       try {
         const response = await fetch("/api/news");
@@ -57,13 +58,16 @@
 
         container.innerHTML = items.map(item => `
           <div class="card">
-            <a href="${item.link}" target="_blank" rel="noopener noreferrer">
+            <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer">
               <strong>${escapeHtml(item.title)}</strong>
             </a>
+            <p class="muted">${escapeHtml(item.source)}</p>
           </div>
         `).join("");
       } catch (err) {
         container.innerHTML = `<p>Failed to load news: ${escapeHtml(String(err))}</p>`;
+      } finally {
+        btn.disabled=false;
       }
     }
 
@@ -73,8 +77,10 @@
       return div.innerHTML;
     }
 
-    document.getElementById("refreshBtn").addEventListener("click", loadNews);
+    const btn = document.getElementById("refreshBtn");
+    btn.addEventListener("click", loadNews);
     loadNews();
+    
   </script>
 </body>
 </html>
