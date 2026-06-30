@@ -5,12 +5,12 @@ from bs4 import BeautifulSoup
 app = Flask(__name__)
 
 # For a first demo, use RSS instead of scraping full article pages.
-RSS_URLS = [
-    "https://feeds.bbci.co.uk/news/rss.xml",
-    "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+RSS_SOURCES = [
+    {"name": "BBC", "url": "https://feeds.bbci.co.uk/news/rss.xml"},
+    {"name": "NYT", "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"},
     
 
-]
+] 
 
 def fetch_headlines():
     headers = {
@@ -18,21 +18,23 @@ def fetch_headlines():
     }
     all_items = []
     
-    for RSS_URL in RSS_URLS:
+    for source in RSS_SOURCES:
         try:
-            response = requests.get(RSS_URL, headers=headers, timeout=10)
+            response = requests.get(source["url"], headers=headers, timeout=10)
             response.raise_for_status()
         except requests.RequestException as exc:
-           continue
+            print(f"Failed: {source['url']} — {exc}")
+            continue
 
-    soup = BeautifulSoup(response.text, "html.parser")
-    for item in soup.find_all("item")[:10]:
-        title_tag = item.find("title")
-        link_tag = item.find("link")
-        all_items.append({
-            "title": title_tag.get_text(strip=True) if title_tag else "No title",
-            "link": link_tag.get_text(strip=True) if link_tag else "#"
-        })
+        soup = BeautifulSoup(response.text, "xml")
+        for item in soup.find_all("item")[:10]:
+            title_tag = item.find("title")
+            link_tag = item.find("link")
+            all_items.append({
+                "title": title_tag.get_text(strip=True) if title_tag else "No title",
+                "link": link_tag.get_text(strip=True) if link_tag else "#",
+                "source": source["name"]
+            })
 
     return all_items
 
