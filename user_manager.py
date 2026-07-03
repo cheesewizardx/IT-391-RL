@@ -39,3 +39,9 @@ def authenticate_user(username,password):
         return crypto.checkpw(password.encode('utf-8'), stored_hashed_password)
     return False
     
+def verify_user(username, password):
+    """Verifies user credentials and returns user object if valid"""
+    if authenticate_user(username, password):
+        return user(username, True)
+    return None
+

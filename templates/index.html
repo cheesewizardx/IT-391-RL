@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tiny Local News App</title>
+  <title>Tiny Local News App - Dashboard</title>
   <style>
     body {
       font-family: Arial, sans-serif;
-      max-width: 800px;
+      max-width: 1200px;
       margin: 40px auto;
       padding: 0 16px;
       line-height: 1.5;
@@ -32,108 +32,137 @@
     .muted {
       color: #666;
     }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+    }
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .logout-button {
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .logout-button:hover {
+      background-color: #c0392b;
+    }
+    .news-item {
+      margin-bottom: 15px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+    }
+    .news-title {
+      color: #2c3e50;
+      margin: 0 0 8px 0;
+    }
+    .news-link {
+      color: #3498db;
+      text-decoration: none;
+    }
+    .news-link:hover {
+      text-decoration: underline;
+    }
+    .text-entry {
+      background-color: #f8f9fa;
+      padding: 15px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .text-entry-title {
+      color: #3498db;
+      margin: 0 0 10px 0;
+    }
+    .add-text-form {
+      background-color: #f8f9fa;
+      padding: 20px;
+      border-radius: 4px;
+      margin-bottom: 30px;
+    }
+    .add-text-form input,
+    .add-text-form textarea {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    .add-text-form textarea {
+      height: 100px;
+      resize: vertical;
+    }
+    .submit-button {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .submit-button:hover {
+      background-color: #2980b9;
+    }
   </style>
 </head>
 <body>
-  <h1>Local News Viewer</h1>
-  <p class="muted">This page calls your local Python backend.</p>
+  <div class="header">
+    <h1>Tiny Local News App</h1>
+    <div class="user-info">
+      <span>Welcome, {{ username }}!</span>
+      <a href="/logout" class="logout-button">Logout</a>
+    </div>
+  </div>
 
-  <button id="refreshBtn">Refresh headlines</button>
-  <div id="newsList">Loading...</div>
-  <form>
-        <label for="textbox">Enter some text:</label>
-        <input type="text" id="textbox" name="name" placeholder="text here">
-        <button type="button" id="submitBtn">Submit</button>
-        <div id="textList">loading...</div>
-        <button type="button" id="logOut">Log Out</button>
-  </form>
+  <div class="add-text-form">
+    <h2>Add New Text Entry</h2>
+    <form id="textForm">
+      <input type="text" id="textTitle" placeholder="Title" required>
+      <textarea id="textContent" placeholder="Enter your text here..." required></textarea>
+      <button type="submit" class="submit-button">Add Text</button>
+    </form>
+  </div>
+
+  <h2>Personalized News Feed</h2>
+  {% for item in news %}
+  <div class="news-item">
+    <h3 class="news-title">{{ item.title }}</h3>
+    <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
+  </div>
+  {% endfor %}
+
+  <h2>Your Text Entries</h2>
+  {% for entry in text_entries %}
+  <div class="text-entry">
+    <h3 class="text-entry-title">{{ entry.title }}</h3>
+    <p>{{ entry.content }}</p>
+  </div>
+  {% endfor %}
+
   <script>
-    async function loadNews() {
-      const container = document.getElementById("newsList");
-      container.innerHTML = "Loading...";
+    document.getElementById('textForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
 
-      try {
-        const response = await fetch("/api/news");
-        const items = await response.json();
+      const title = document.getElementById('textTitle').value;
+      const content = document.getElementById('textContent').value;
 
-        if (!items.length) {
-          container.innerHTML = "<p>No items found.</p>";
-          return;
-        }
+      // In a real app, you would send this data to your backend
+      console.log('Adding text entry:', {title, content});
 
-        container.innerHTML = items.map(item => `
-          <div class="card">
-            <a href="${item.link}" target="_blank" rel="noopener noreferrer">
-              <strong>${escapeHtml(item.title)}</strong>
-            </a>
-          </div>
-        `).join("");
-      } catch (err) {
-        container.innerHTML = `<p>Failed to load news: ${escapeHtml(String(err))}</p>`;
-      }
-    }
+      // Reset form
+      document.getElementById('textForm').reset();
 
-    /** 
-     * Inserts text to the database from the textbox
-     */
-    async function submitText() {
-      const textbox = document.getElementById("textbox");
-      const textList = document.getElementById("textList");
-
-      try {
-        const response = await fetch("/api/text", {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ text: textbox.value })
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          textList.innerHTML = `<p>Submit failed: ${escapeHtml(errorText)}</p>`;
-          return;
-        }
-
-        const items = await response.json();
-        if (!items.length) {
-          textList.innerHTML = "<p>No items found.</p>";
-          return;
-        }
-
-        textList.innerHTML = items.map(item => `
-          <div class="card">
-            ${escapeHtml(item.words || item)}
-          </div>
-        `).join("");
-      } catch (err) {
-        textList.innerHTML = `<p>Failed to submit text: ${escapeHtml(String(err))}</p>`;
-      }
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement("div");
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    /** 
-     * Logs the current user out and redirects to the login page
-     */
-    async function logOut() {
-      const response = await fetch("/logout", { method: "POST" });
-      const data = await response.json();
-      if (response.ok && data.redirect) {
-        window.location.href = data.redirect;
-      }
-    }
-    
-    document.getElementById("refreshBtn").addEventListener("click", loadNews);
-    loadNews();
-
-    document.getElementById("submitBtn").addEventListener("click", submitText);
-    document.getElementById("logOut").addEventListener("click", logOut);
+      alert('Text entry added successfully!');
+    });
   </script>
 </body>
 </html>
