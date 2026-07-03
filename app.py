@@ -1,3 +1,5 @@
+# app.py - Main application file for the news dashboard
+
 from datetime import timedelta
 
 from flask import Flask, jsonify, render_template, url_for, redirect, request
@@ -27,14 +29,13 @@ def fetch_headlines():
     headers = {
         "User-Agent": "TinyLocalNewsApp/1.0"
     }
-    for RSS_URL in RSS_URLS:
-        try:
-            response = requests.get(RSS_URL, headers=headers, timeout=10)
-            response.raise_for_status()
-        except requests.RequestException as exc:
-            return [{"title": f"Error fetching news: {exc}", "link": "#"}]
+    try:
+        response = requests.get(RSS_URLS[0], headers=headers, timeout=10)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        return [{"title": f"Error fetching news: {exc}", "link": "#"}]
 
-    soup = BeautifulSoup(response.text, "html.parser")
+    soup = BeautifulSoup(response.text, "xml")
 
     items = []
     for item in soup.find_all("item")[:10]:
@@ -51,41 +52,9 @@ def fetch_headlines():
 
     return items
 
-def insert_user(username, password):
-    # This function would be used to create new users
-    pass
-
-def insert_text(text):
-    # This function would be used to store text entries
-    pass
-
-def get_user_text(username):
-    # This function would retrieve user's text entries
-    return []
-
-def get_all_text():
-    # This function would retrieve all text entries
-    return []
-
 def get_user_news(username):
-    # This function would retrieve personalized news for a user
+    # This would retrieve personalized news for a user
     return fetch_headlines()
-
-class user(UserMixin):
-    def __init__(self, username):
-        self.username = username
-
-    def get_id(self):
-        return str(self.username)
-
-def verify_user(username, password):
-    """Verifies user credentials and returns user object if valid"""
-    stored_hashed_password = db.retrieve_user_password(username)
-
-    if stored_hashed_password:
-        if crypto.checkpw(password.encode('utf-8'), stored_hashed_password):
-            return user(username)
-    return None
 
 # Main route - shows home page to non-logged-in users
 @app.route('/')
@@ -94,22 +63,50 @@ def home():
         return redirect(url_for('dashboard'))
     return render_template('home.html')
 
+# Registration route
+@app.route('/register', methods=['GET'])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    return render_template('register.html')
+
+# Handle registration form submission
+@app.route('/register', methods=['POST'])
+def handle_register():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+
+    # Validate input
+    if not username or not password:
+        return jsonify({'error': 'Username and password are required'}), 400
+
+    if len(password) < 6:
+        return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+    try:
+        # Create user using your existing user manager
+        new_user = manager.create_user(username, password)
+
+        if new_user:
+            return jsonify({'success': True})
+        else:
+            return jsonify({'error': 'Username already exists or registration failed'}), 400
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
 # Dashboard route - only accessible to logged-in users
 @app.route('/dashboard')
 @login_required
 def dashboard():
     # Get user's personalized news
     user_news = get_user_news(current_user.username)
-    # Get user's text entries
-    user_text = get_user_text(current_user.username)
-
     return render_template('index.html',
                          news=user_news,
-                         text_entries=user_text,
                          username=current_user.username)
 
 # Login route
-@app.route('/login')
+@app.route('/login', methods=['GET'])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
@@ -122,25 +119,28 @@ def login_submit():
     username = data.get('username')
     password = data.get('password')
 
-    # Verify user credentials (this would be more robust in production)
-    user_obj = verify_user(username, password)
+    # Verify user credentials
+    user_obj = manager.verify_user(username, password)
     if user_obj:
         login_user(user_obj)
         return jsonify({'redirect': url_for('dashboard')})
     else:
         return jsonify({'error': 'Invalid credentials'}), 401
 
-# Create user endpoint
+# Create user endpoint (this is for the existing functionality in your app)
 @app.route('/login/create', methods=['POST'])
 def create_user():
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
 
-    # Create new user (this would be more robust in production)
+    # Create new user using manager
     try:
-        manager.create_user(username, password)
-        return jsonify({'success': True})
+        result = manager.create_user(username, password)
+        if result:
+            return jsonify({'success': True})
+        else:
+            return jsonify({'error': 'Username already exists'}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 400
 
@@ -151,32 +151,13 @@ def logout():
     logout_user()
     return redirect(url_for('home'))
 
-# Route for the index page (for logged-in users)
-@app.route('/index')
-@login_required
-def index():
-    # Get user's personalized news
-    user_news = get_user_news(current_user.username)
-    # Get user's text entries
-    user_text = get_user_text(current_user.username)
-
-    return render_template('index.html',
-                         news=user_news,
-                         text_entries=user_text,
-                         username=current_user.username)
-
-# Route for the home page (default page for non-logged-in users)
-@app.route('/home')
-def default_home():
-    return render_template('home.html')
-
 # TODO: Should place closer to login_manager initialization in full product(?)
 @login_manager.user_loader
 def load_user(username):
     data = db.retrieve_user_password(username)
     # return user if exists
     if data:
-        return verify_user(username, data)
+        return manager.verify_user(username, data)
     return None
 
 if __name__ == '__main__':
