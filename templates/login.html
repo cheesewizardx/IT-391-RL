@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Local News App Login</title>
+  <!-- Copied and pasted from the index, probably unnecessary -->
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+    }
+    button {
+      padding: 10px 14px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    a {
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .muted {
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+    <!-- A better implementation would return more information to the user about what is incorrect -->
+  <h1>Enter your name and password to log in</h1>
+  <p class="muted">This page calls your local Python backend.</p>
+
+  <form>
+        <label for="username">Username:</label>
+        <input type="text" id="username" name="username" required>
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required>
+        <button type="button" id="logIn">Log In</button>
+        <button type="button" id="createUser">Create User</button>
+
+  </form>
+  <script>
+    // TODO: Currently functions ignore response codes
+
+    /** 
+     * Authenticates a user and redirects them to the home page
+     */
+    async function verifyUser() {
+      const username = document.getElementById("username");
+      const password = document.getElementById("password");
+      const response = await fetch("/login/submit", {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username: username.value, password: password.value })
+      });
+      const data = await response.json();
+      if (response.ok && data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
+    }
+
+    /** 
+     * Creates a new user in the database
+     */
+    async function createUser() {
+      const username = document.getElementById("username");
+      const password = document.getElementById("password");
+      const response = await fetch("/login/create", {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username: username.value, password: password.value })
+        });
+      return;
+    }
+
+    document.getElementById("logIn").addEventListener("click", verifyUser);
+    document.getElementById("createUser").addEventListener("click", createUser);
+    </script>
+</body>
+</html>
