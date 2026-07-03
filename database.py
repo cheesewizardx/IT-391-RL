@@ -1,6 +1,6 @@
 # database.py - Simple database implementation for user management
-import psycopg2 as psycopg
-from psycopg2 import sql
+import psycopg
+from psycopg import sql
 import os
 def create_connection():
     """Create a database connection"""
