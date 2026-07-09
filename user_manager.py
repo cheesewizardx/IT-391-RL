@@ -32,9 +32,12 @@ def authenticate_user(username, password):
     stored_hashed_password = db.retrieve_user_password(username)
 
     if stored_hashed_password:
-        # Check if password matches
-        if crypto.checkpw(password.encode('utf-8'), stored_hashed_password):
+        if isinstance(password, str):
+            password = password.encode('utf-8')
+
+        if crypto.checkpw(password, stored_hashed_password):
             return True
+
     return False
     
 def verify_user(username, password):

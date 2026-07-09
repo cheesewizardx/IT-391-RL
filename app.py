@@ -155,9 +155,10 @@ def logout():
 @login_manager.user_loader
 def load_user(username):
     data = db.retrieve_user_password(username)
-    # return user if exists
+
     if data:
-        return manager.verify_user(username, data)
+        return manager.user(username, True)
+
     return None
 
 @app.route("/dbtest")
