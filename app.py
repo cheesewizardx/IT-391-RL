@@ -160,5 +160,95 @@ def load_user(username):
         return manager.verify_user(username, data)
     return None
 
+@app.route("/dbtest")
+def dbtest():
+    conn = db.create_connection()
+
+    if conn is None:
+        return "Failed to connect"
+
+    cur = conn.cursor()
+    cur.execute("SELECT version();")
+    version = cur.fetchone()
+
+    cur.close()
+    conn.close()
+
+    return f"Connected! PostgreSQL version: {version[0]}"
+
+# Database test routes
+@app.route('/dbtest/connection')
+def dbtest_connection():
+    """Test database connection"""
+    conn = db.create_connection()
+    if conn is None:
+        return jsonify({'connected': False, 'error': 'Failed to connect to database'})
+    
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT 1")
+        cur.close()
+        conn.close()
+        return jsonify({'connected': True, 'message': 'Database connection successful'})
+    except Exception as e:
+        return jsonify({'connected': False, 'error': str(e)})
+
+@app.route('/dbtest/register', methods=['POST'])
+def dbtest_register():
+    """Test user registration"""
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+    
+    if not username or not password:
+        return jsonify({'error': 'Username and password required'}), 400
+    
+    # Hash the password
+    hashed = crypto.hashpw(password.encode('utf-8'), crypto.gensalt())
+    
+    # Insert user
+    result = db.insert_user(username, hashed)
+    
+    if result == 1:
+        return jsonify({'success': True, 'message': 'User registered successfully'})
+    else:
+        return jsonify({'error': 'Failed to register user'}), 400
+
+@app.route('/dbtest/insert', methods=['POST'])
+def dbtest_insert():
+    """Test text insertion"""
+    data = request.get_json()
+    text = data.get('text')
+    
+    if not text:
+        return jsonify({'error': 'Text required'}), 400
+    
+    result = db.insert_text(text)
+    
+    if result == 1:
+        return jsonify({'success': True, 'message': 'Text inserted successfully'})
+    else:
+        return jsonify({'error': 'Failed to insert text'}), 400
+
+@app.route('/dbtest/retrieve')
+def dbtest_retrieve():
+    """Test data retrieval"""
+    try:
+        # Get user data
+        users = db.retrieve_user_password('test')  # This will just check if the function works
+        
+        # Get text data
+        texts = db.retrieve_text()
+        
+        return jsonify({
+            'users': str(users) if users else 'No users found',
+            'texts': texts,
+            'message': 'Data retrieved successfully'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+
+
 if __name__ == '__main__':
     app.run(debug=True)
