@@ -51,7 +51,7 @@ def insert_user(username: str, hashed_password: bytes) -> int:
                 )
             """)
 
-            # Insert new user
+            # Insert new user - store the bytes as a string representation
             cursor.execute(
                 "INSERT INTO users VALUES (%s, %s)",
                 [username, hashed_password.decode('utf-8')]
@@ -85,6 +85,7 @@ def retrieve_user_password(username: str) -> bytes:
             cursor.execute("SELECT hashed_password FROM users WHERE username = %s", [username])
             result = cursor.fetchone()
             if result:
+                # Return as bytes for bcrypt - decode the text back to bytes
                 return result[0].encode('utf-8')  # Return as bytes for bcrypt
             return None
     except Exception as e:
