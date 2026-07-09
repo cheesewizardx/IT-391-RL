@@ -7,21 +7,29 @@ def create_connection():
     """Create a database connection"""
     try:
         # For Google Cloud SQL, use environment variables or default to localhost for local development
-        db_name = os.environ.get('DB_NAME', 'postgres') # Default to 'postgres' if not set
+        db_name = os.environ.get('DB_NAME', 'Website_Testing')
         db_user = os.environ.get('DB_USER', 'postgres')
         db_password = os.environ.get('DB_PASSWORD', '')  # Use environment variable in production
-        #db_host = os.environ.get('DB_HOST', 'localhost')  # For Cloud Run, this would be the Cloud SQL instance connection name or IP
-        db_host = f"/cloudsql/{os.environ['INSTANCE_CONNECTION_NAME']}"
-        #db_port = os.environ.get('DB_PORT', '5432')
+        instance_connection_name = os.environ.get('INSTANCE_CONNECTION_NAME')  # For Cloud Run, this would be your instance connection name
+        
+        # If we have an instance connection name, use Cloud SQL Unix socket connection
+        if instance_connection_name:
+            db_host = f"/cloudsql/{instance_connection_name}"
+        else:
+            # Default to localhost for local development
+            db_host = os.environ.get('DB_HOST', 'localhost')
+            
+        db_port = os.environ.get('DB_PORT', '5432')
         
         conn = psycopg.connect(
             dbname=db_name,
             user=db_user,
             password=db_password,
-            host=db_host
-            #port=db_port
+            host=db_host,
+            port=db_port
         )
         return conn
+
     except Exception as e:
         print(f"Database connection error: {e}")
         return None
@@ -71,7 +79,7 @@ def retrieve_user_password(username: str) -> bytes:
 
     if not db:
         return None
-
+    
     try:
         with db.cursor() as cursor:
             cursor.execute("SELECT hashed_password FROM users WHERE username = %s", [username])
@@ -93,6 +101,12 @@ def insert_text(text : str) -> int:
         return 0
     try:
         with db.cursor() as cursor:
+            # Create testing table if it doesn't exist
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS testing (
+                    words VARCHAR(100)
+                )
+            """)
             cursor.execute("INSERT INTO testing (words) VALUES (%s)", [text])
             db.commit()
     except psycopg.Error as e:
