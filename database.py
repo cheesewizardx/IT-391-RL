@@ -2,15 +2,24 @@
 import psycopg
 from psycopg import sql
 import os
+
 def create_connection():
     """Create a database connection"""
     try:
+        # For Google Cloud SQL, use environment variables or default to localhost for local development
+        db_name = os.environ.get('DB_NAME', 'postgres') # Default to 'postgres' if not set
+        db_user = os.environ.get('DB_USER', 'postgres')
+        db_password = os.environ.get('DB_PASSWORD', '')  # Use environment variable in production
+        #db_host = os.environ.get('DB_HOST', 'localhost')  # For Cloud Run, this would be the Cloud SQL instance connection name or IP
+        db_host = f"/cloudsql/{os.environ['INSTANCE_CONNECTION_NAME']}"
+        #db_port = os.environ.get('DB_PORT', '5432')
+        
         conn = psycopg.connect(
-            dbname="Website_Testing",
-            user="postgres",
-            password="",  # You should use environment variables in production
-            host="localhost",
-            port="5432"
+            dbname=db_name,
+            user=db_user,
+            password=db_password,
+            host=db_host
+            #port=db_port
         )
         return conn
     except Exception as e:
@@ -49,7 +58,8 @@ def insert_user(username: str, hashed_password: bytes) -> int:
         return 0
     except Exception as e:
         print(f"The error '{e}' occurred")
-        db.rollback()
+        if db:
+            db.rollback()
         return 0
     finally:
         if db:
@@ -87,14 +97,24 @@ def insert_text(text : str) -> int:
             db.commit()
     except psycopg.Error as e:
         print(f"The error '{e}' occurred")
+        if db:
+            db.rollback()
         return 0
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        if db:
+            db.rollback()
+        return 0
+    finally:
+        if db:
+            db.close()
     return 1
 
 def retrieve_text() -> list:
     """Retrieves all stored entries from the database"""
     db = create_connection()
     if db is None:
-        return 0
+        return []
     try:
         with db.cursor() as cursor:
             cursor.execute("SELECT words FROM testing")
@@ -102,4 +122,10 @@ def retrieve_text() -> list:
     except psycopg.Error as e:
         print(f"The error '{e}' occurred")
         return []
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        return []
+    finally:
+        if db:
+            db.close()
 
