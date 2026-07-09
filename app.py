@@ -35,7 +35,7 @@ def fetch_headlines():
     except requests.RequestException as exc:
         return [{"title": f"Error fetching news: {exc}", "link": "#"}]
 
-    soup = BeautifulSoup(response.text, "xml")
+    soup = BeautifulSoup(response.text, "html.parser")
 
     items = []
     for item in soup.find_all("item")[:10]:
