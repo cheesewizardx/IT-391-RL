@@ -5,6 +5,12 @@ from flask_login import LoginManager, UserMixin, login_user, login_required, log
 import flask_login
 import requests 
 from bs4 import BeautifulSoup
+from google import genai
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 import database as db
 import user_manager as manager
 
@@ -17,6 +23,28 @@ login_manager.login_view = "login"
 app.permanent_session_lifetime = timedelta(minutes=30)
 
 # For a first demo, use RSS instead of scraping full article pages.
+RSS_SOURCES = [
+    {"name": "BBC", "url": "https://feeds.bbci.co.uk/news/rss.xml"},
+    #{"name": "NYT", "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"},
+    
+
+] 
+def get_article_text(url):
+    response = requests.get(url, headers={"User-Agent": "TinyLocalNewsApp/1.0"}, timeout=10)
+    soup = BeautifulSoup(response.text, "html.parser")
+    paragraphs = soup.find_all("p")
+    return " ".join(p.get_text(strip=True) for p in paragraphs)[:3000]
+
+def summarize(article_text):
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.1-flash-lite",
+            contents=f"Summarize in 1-2 sentences: {article_text}"
+        )
+        return response.text
+    except Exception as e:
+        print(f"Summarize failed: {e}")
+        return "Summary unavailable."
 RSS_URLS = [
     "https://feeds.bbci.co.uk/news/rss.xml",
     "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
@@ -26,29 +54,29 @@ def fetch_headlines():
     headers = {
         "User-Agent": "TinyLocalNewsApp/1.0"
     }
-    for RSS_URL in RSS_URLS:
+    all_items = []
+    
+    for source in RSS_SOURCES:
         try:
-            response = requests.get(RSS_URL, headers=headers, timeout=10)
+            response = requests.get(source["url"], headers=headers, timeout=10)
             response.raise_for_status()
         except requests.RequestException as exc:
-            return [{"title": f"Error fetching news: {exc}", "link": "#"}]
+            print(f"Failed: {source['url']} — {exc}")
+            continue
 
-    soup = BeautifulSoup(response.text, "html.parser")
+        soup = BeautifulSoup(response.text, "xml")
+        for item in soup.find_all("item")[:10]:
+            title_tag = item.find("title")
+            link_tag = item.find("link")
+            link= link_tag.get_text(strip=True) if link_tag else "#"
+            all_items.append({
+                "title": title_tag.get_text(strip=True) if title_tag else "No title",
+                "link":link,
+                "source": source["name"],
+                "summary": summarize(get_article_text(link))
+            })
 
-    items = []
-    for item in soup.find_all("item")[:10]:
-        title_tag = item.find("title")
-        link_tag = item.find("link")
-
-        title = title_tag.get_text(strip=True) if title_tag else "No title"
-        link = link_tag.get_text(strip=True) if link_tag else "#"
-
-        items.append({
-            "title": title,
-            "link": link
-        })
-
-    return items
+    return all_items
 
 def insert_text(text):
     """Inserts text into the database, the returns all stored entries"""

@@ -164,6 +164,11 @@
         id="textbox"
         placeholder="Enter some text">
 
+  <script>
+    async function loadNews() {
+      const container = document.getElementById("newsList");
+      container.innerHTML = "Loading...";
+      btn.disabled=true;
     <button id="submitBtn">
         Submit
     </button>
@@ -194,6 +199,19 @@ async function loadNews() {
         }
 
         container.innerHTML = items.map(item => `
+          <div class="card">
+            <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer">
+              <strong>${escapeHtml(item.title)}</strong>
+            </a>
+            <p>${escapeHtml(item.summary)}</p>
+            <p class="muted">${escapeHtml(item.source)}</p>
+          </div>
+        `).join("");
+      } catch (err) {
+        container.innerHTML = `<p>Failed to load news: ${escapeHtml(String(err))}</p>`;
+      } finally {
+        btn.disabled=false;
+      }
             <div class="card">
                 <a href="${item.link}" target="_blank">
                     ${escapeHtml(item.title)}
@@ -271,6 +289,11 @@ async function submitText() {
 
     }
 
+    const btn = document.getElementById("refreshBtn");
+    btn.addEventListener("click", loadNews);
+    loadNews();
+    
+  </script>
 }
 
 async function logOut(){
