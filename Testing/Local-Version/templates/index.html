@@ -1,139 +1,317 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tiny Local News App</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 0 16px;
-      line-height: 1.5;
-    }
-    button {
-      padding: 10px 14px;
-      cursor: pointer;
-      margin-bottom: 20px;
-    }
-    .card {
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-bottom: 12px;
-    }
-    a {
-      text-decoration: none;
-    }
-    a:hover {
-      text-decoration: underline;
-    }
-    .muted {
-      color: #666;
-    }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tiny Local News App</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f4f4;
+            color: #333;
+        }
+
+        header {
+            background: #CE1126;
+            color: white;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #CE1126;
+            color: white;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #5c0711;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        aside {
+            width: 240px;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.1);
+        }
+
+        aside h2 {
+            margin-top: 0;
+        }
+
+        aside label {
+            display: block;
+            margin-bottom: 12px;
+        }
+
+        main {
+            flex: 1;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.1);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .card a {
+            color: #2563eb;
+            text-decoration: none;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .card a:hover {
+            text-decoration: underline;
+        }
+
+        .testing {
+            margin: 20px;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.1);
+        }
+
+        input[type="text"] {
+            padding: 10px;
+            width: 60%;
+            max-width: 500px;
+            margin-right: 10px;
+        }
+
+        .muted {
+            color: gray;
+        }
+    </style>
 </head>
+
 <body>
-  <h1>Local News Viewer</h1>
-  <p class="muted">This page calls your local Python backend.</p>
 
-  <button id="refreshBtn">Refresh headlines</button>
-  <div id="newsList">Loading...</div>
-  <form>
-        <label for="textbox">Enter some text:</label>
-        <input type="text" id="textbox" name="name" placeholder="text here">
-        <button type="button" id="submitBtn">Submit</button>
-        <div id="textList">loading...</div>
-        <button type="button" id="logOut">Log Out</button>
-  </form>
-  <script>
-    async function loadNews() {
-      const container = document.getElementById("newsList");
-      container.innerHTML = "Loading...";
+<header>
+    <h1>Tiny Local News App</h1>
 
-      try {
+    <button id="logOut">
+        Logout
+    </button>
+</header>
+
+<div class="container">
+
+    <main>
+
+        <div class="section-header">
+            <h2>Latest Headlines</h2>
+
+            <button id="refreshBtn">
+                Refresh Headlines
+            </button>
+        </div>
+
+        <div id="newsList">
+            Loading...
+        </div>
+
+    </main>
+
+</div>
+
+<div class="testing">
+
+    <h2>Developer Testing</h2>
+
+    <p class="muted">
+        Temporary section for database testing.
+    </p>
+
+    <input
+        type="text"
+        id="textbox"
+        placeholder="Enter some text">
+
+    <button id="submitBtn">
+        Submit
+    </button>
+
+    <br><br>
+
+    <div id="textList">
+        No entries yet.
+    </div>
+
+</div>
+
+<script>
+
+async function loadNews() {
+
+    const container = document.getElementById("newsList");
+    container.innerHTML = "Loading...";
+
+    try {
+
         const response = await fetch("/api/news");
         const items = await response.json();
 
         if (!items.length) {
-          container.innerHTML = "<p>No items found.</p>";
-          return;
+            container.innerHTML = "<p>No headlines found.</p>";
+            return;
         }
 
         container.innerHTML = items.map(item => `
-          <div class="card">
-            <a href="${item.link}" target="_blank" rel="noopener noreferrer">
-              <strong>${escapeHtml(item.title)}</strong>
-            </a>
-          </div>
+            <div class="card">
+                <a href="${item.link}" target="_blank">
+                    ${escapeHtml(item.title)}
+                </a>
+            </div>
         `).join("");
-      } catch (err) {
-        container.innerHTML = `<p>Failed to load news: ${escapeHtml(String(err))}</p>`;
-      }
+
+    }
+    catch(err) {
+
+        container.innerHTML =
+            `<p>Error loading headlines: ${escapeHtml(String(err))}</p>`;
+
     }
 
-    /** 
-     * Inserts text to the database from the textbox
-     */
-    async function submitText() {
-      const textbox = document.getElementById("textbox");
-      const textList = document.getElementById("textList");
+}
 
-      try {
+async function submitText() {
+
+    const textbox = document.getElementById("textbox");
+    const textList = document.getElementById("textList");
+
+    try {
+
         const response = await fetch("/api/text", {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ text: textbox.value })
+
+            method: "POST",
+
+            headers: {
+                "Content-Type":"application/json"
+            },
+
+            body: JSON.stringify({
+                text: textbox.value
+            })
+
         });
 
-        if (!response.ok) {
-          const errorText = await response.text();
-          textList.innerHTML = `<p>Submit failed: ${escapeHtml(errorText)}</p>`;
-          return;
+        if(!response.ok){
+
+            textList.innerHTML = "Submit failed.";
+            return;
+
         }
 
         const items = await response.json();
-        if (!items.length) {
-          textList.innerHTML = "<p>No items found.</p>";
-          return;
+
+        if(!items.length){
+
+            textList.innerHTML = "No entries.";
+            return;
+
         }
 
-        textList.innerHTML = items.map(item => `
-          <div class="card">
-            ${escapeHtml(item.words || item)}
-          </div>
-        `).join("");
-      } catch (err) {
-        textList.innerHTML = `<p>Failed to submit text: ${escapeHtml(String(err))}</p>`;
-      }
+        textList.innerHTML = items.map(item => {
+
+            const value =
+                Array.isArray(item)
+                    ? item[0]
+                    : (item.words || item);
+
+            return `
+                <div class="card">
+                    ${escapeHtml(String(value))}
+                </div>
+            `;
+
+        }).join("");
+
+    }
+    catch(err){
+
+        textList.innerHTML =
+            `Error: ${escapeHtml(String(err))}`;
+
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement("div");
-      div.textContent = text;
-      return div.innerHTML;
-    }
+}
 
-    /** 
-     * Logs the current user out and redirects to the login page
-     */
-    async function logOut() {
-      const response = await fetch("/logout", { method: "POST" });
-      const data = await response.json();
-      if (response.ok && data.redirect) {
+async function logOut(){
+
+    const response = await fetch("/logout",{
+        method:"POST"
+    });
+
+    const data = await response.json();
+
+    if(response.ok && data.redirect){
+
         window.location.href = data.redirect;
-      }
-    }
-    
-    document.getElementById("refreshBtn").addEventListener("click", loadNews);
-    loadNews();
 
-    document.getElementById("submitBtn").addEventListener("click", submitText);
-    document.getElementById("logOut").addEventListener("click", logOut);
-  </script>
+    }
+
+}
+
+function escapeHtml(text){
+
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+
+}
+
+document
+    .getElementById("refreshBtn")
+    .addEventListener("click", loadNews);
+
+document
+    .getElementById("submitBtn")
+    .addEventListener("click", submitText);
+
+document
+    .getElementById("logOut")
+    .addEventListener("click", logOut);
+
+loadNews();
+
+</script>
+
 </body>
 </html>

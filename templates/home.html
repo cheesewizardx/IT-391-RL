@@ -3,151 +3,873 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebBreif - Home</title>
+
+<title>WebBrief - Home</title>
+
 <style>
-    body {
-        font-family: Arial, sans-serif;
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px;
-        line-height: 1.6;
-        background-color: #f5f5f5;
+    /* Color variables used throughout the page */
+    :root {
+        --red: #cc0000;
+        --dark-red: #a80000;
+        --light-red: #fbeaea;
+        --black: #151515;
+        --dark-gray: #333333;
+        --gray: #666666;
+        --light-gray: #f4f4f4;
+        --border-gray: #e3e3e3;
+        --white: #ffffff;
     }
-    
-    .header {
-        background-color: #2c3e50;
-        color: white;
-        padding: 15px 20px;
-        border-radius: 8px;
-        margin-bottom: 30px;
+
+    /* Makes element sizes include padding and borders */
+    * {
+        box-sizing: border-box;
+    }
+
+    /* Enables smooth page scrolling */
+    html {
+        scroll-behavior: smooth;
+    }
+
+    /* General page styling */
+    body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        line-height: 1.6;
+        color: var(--dark-gray);
+        background-color: var(--light-gray);
+    }
+
+    /* Makes links inherit the surrounding text color */
+    a {
+        color: inherit;
+    }
+
+    /* Sticky header at the top of the page */
+    .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background-color: var(--white);
+        border-top: 6px solid var(--red);
+        border-bottom: 1px solid var(--border-gray);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Centers and spaces the header content */
+    .header-content {
+        max-width: 1200px;
+        min-height: 76px;
+        margin: 0 auto;
+        padding: 0 24px;
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 24px;
     }
-    
+
+    /* Website logo styling */
     .logo {
-        font-size: 24px;
-        font-weight: bold;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--black);
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.8px;
     }
-    
+
+    /* Red square logo icon */
+    .logo-mark {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        color: var(--white);
+        background-color: var(--red);
+        border-radius: 10px;
+        font-size: 20px;
+        font-weight: 800;
+        box-shadow: 0 6px 14px rgba(204, 0, 0, 0.22);
+    }
+
+    /* Makes the second half of the logo red */
+    .logo-accent {
+        color: var(--red);
+    }
+
+    /* Navigation link container */
     .nav-links {
         display: flex;
-        gap: 20px;
+        align-items: center;
+        gap: 10px;
     }
-    
+
+    /* Shared navigation link styling */
     .nav-links a {
-        color: white;
+        padding: 10px 18px;
+        border-radius: 7px;
+        font-weight: 700;
         text-decoration: none;
-        padding: 8px 12px;
-        border-radius: 4px;
-        transition: background-color 0.3s;
+        transition:
+            background-color 0.2s ease,
+            color 0.2s ease,
+            transform 0.2s ease;
     }
-    
-    .nav-links a:hover {
-        background-color: rgba(255, 255, 255, 0.2);
+
+    /* Login link color */
+    .login-link {
+        color: var(--dark-gray);
     }
-    
+
+    /* Login link hover effect */
+    .login-link:hover {
+        color: var(--red);
+        background-color: var(--light-red);
+    }
+
+    /* Register button styling */
+    .register-link {
+        color: var(--white);
+        background-color: var(--red);
+    }
+
+    /* Register button hover effect */
+    .register-link:hover {
+        background-color: var(--dark-red);
+        transform: translateY(-1px);
+    }
+
+    /* Main red hero section */
     .hero {
-        text-align: center;
-        padding: 50px 20px;
-        margin-bottom: 40px;
-        background-color: white;
-        border-radius: 8px;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        position: relative;
+        overflow: hidden;
+        color: var(--white);
+        background:
+            linear-gradient(
+                120deg,
+                rgba(112, 0, 0, 0.96),
+                rgba(204, 0, 0, 0.93)
+            );
     }
-    
+
+    /* Decorative background circles */
+    .hero::before,
+    .hero::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Top-right decorative circle */
+    .hero::before {
+        width: 420px;
+        height: 420px;
+        top: -220px;
+        right: -100px;
+    }
+
+    /* Bottom-left decorative circle */
+    .hero::after {
+        width: 300px;
+        height: 300px;
+        bottom: -190px;
+        left: -80px;
+    }
+
+    /* Two-column hero layout */
+    .hero-content {
+        position: relative;
+        z-index: 1;
+        max-width: 1200px;
+        min-height: 520px;
+        margin: 0 auto;
+        padding: 85px 24px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+        align-items: center;
+        gap: 70px;
+    }
+
+    /* Small label above the main heading */
+    .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 18px;
+        padding: 7px 13px;
+        color: var(--white);
+        background-color: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.7px;
+        text-transform: uppercase;
+    }
+
+    .eyebrow-dot {
+        width: 8px;
+        height: 8px;
+        background-color: var(--white);
+        border-radius: 50%;
+    }
+
+    /* Main page heading */
     .hero h1 {
-        color: #2c3e50;
-        margin-bottom: 20px;
+        max-width: 680px;
+        margin: 0 0 22px;
+        font-size: clamp(42px, 6vw, 72px);
+        line-height: 1.02;
+        letter-spacing: -2.5px;
     }
-    
-    .hero p {
-        font-size: 18px;
-        color: #34495e;
-        max-width: 700px;
-        margin: 0 auto 30px;
+
+    /* Hero paragraph text */
+    .hero-description {
+        max-width: 650px;
+        margin: 0 0 34px;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 19px;
+        line-height: 1.75;
     }
-    
+
+    /* Holds the main action buttons */
+    .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+    }
+
     .cta-button {
-        display: inline-block;
-        background-color: #3498db;
-        color: white;
-        padding: 12px 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 12px 28px;
+        color: var(--red);
+        background-color: var(--white);
+        border: 2px solid var(--white);
+        border-radius: 8px;
+        font-weight: 800;
         text-decoration: none;
-        border-radius: 4px;
-        font-weight: bold;
-        transition: background-color 0.3s;
+        box-shadow: 0 8px 20px rgba(70, 0, 0, 0.2);
+        transition:
+            transform 0.2s ease,
+            box-shadow 0.2s ease,
+            background-color 0.2s ease;
     }
-    
+
+    /* Get Started Button */
     .cta-button:hover {
-        background-color: #2980b9;
+        background-color: #f7f7f7;
+        transform: translateY(-2px);
+        box-shadow: 0 12px 24px rgba(70, 0, 0, 0.28);
     }
-    
+
+    /* Create Account button */
+    .secondary-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 12px 25px;
+        color: var(--white);
+        background-color: transparent;
+        border: 2px solid rgba(255, 255, 255, 0.65);
+        border-radius: 8px;
+        font-weight: 800;
+        text-decoration: none;
+        transition:
+            background-color 0.2s ease,
+            border-color 0.2s ease;
+    }
+
+    /* Secondary button hover effect */
+    .secondary-button:hover {
+        background-color: rgba(255, 255, 255, 0.12);
+        border-color: var(--white);
+    }
+
+    /* card for the daily brief */
+    .brief-preview {
+        position: relative;
+        padding: 22px;
+        color: var(--dark-gray);
+        background-color: var(--white);
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        border-radius: 18px;
+        box-shadow: 0 24px 55px rgba(72, 0, 0, 0.3);
+        transform: rotate(1.5deg);
+    }
+
+    /* Creates an offset outline behind the preview card */
+    .brief-preview::before {
+        content: "";
+        position: absolute;
+        inset: 10px -10px -10px 10px;
+        z-index: -1;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        border-radius: 18px;
+    }
+
+    /* Header row inside the preview card */
+    .preview-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border-gray);
+    }
+
+    /* Preview title text */
+    .preview-header strong {
+        color: var(--black);
+        font-size: 18px;
+    }
+
+    /* Personalized label inside the preview */
+    .preview-label {
+        padding: 5px 9px;
+        color: var(--red);
+        background-color: var(--light-red);
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+    }
+
+    /* Individual story row inside the preview */
+    .preview-story {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 13px;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--border-gray);
+    }
+
+    /* Removes the border from the final story */
+    .preview-story:last-child {
+        padding-bottom: 4px;
+        border-bottom: none;
+    }
+
+    /* Red numbered square beside each story */
+    .story-number {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        color: var(--white);
+        background-color: var(--red);
+        border-radius: 9px;
+        font-weight: 800;
+    }
+
+    /* Story heading styling */
+    .story-content h3 {
+        margin: 0 0 4px;
+        color: var(--black);
+        font-size: 15px;
+        line-height: 1.35;
+    }
+
+    /* Story description styling */
+    .story-content p {
+        margin: 0;
+        color: var(--gray);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    /* Main content area below the hero */
+    .main-content {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 80px 24px;
+    }
+
+    /* Centers the features section heading */
+    .section-heading {
+        max-width: 690px;
+        margin: 0 auto 46px;
+        text-align: center;
+    }
+
+    /* Small red section label */
+    .section-heading span {
+        display: block;
+        margin-bottom: 9px;
+        color: var(--red);
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 1.3px;
+        text-transform: uppercase;
+    }
+
+    /* Main features section heading */
+    .section-heading h2 {
+        margin: 0 0 15px;
+        color: var(--black);
+        font-size: clamp(31px, 4vw, 44px);
+        line-height: 1.15;
+        letter-spacing: -1.3px;
+    }
+
+    /* Features section description */
+    .section-heading p {
+        margin: 0;
+        color: var(--gray);
+        font-size: 17px;
+    }
+
+    /* Three-column feature card layout */
     .features {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 30px;
-        margin-bottom: 40px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
     }
-    
+
+    /* Individual feature card */
     .feature-card {
-        background-color: white;
-        padding: 30px;
-        border-radius: 8px;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        text-align: center;
+        position: relative;
+        overflow: hidden;
+        min-height: 300px;
+        padding: 32px;
+        background-color: var(--white);
+        border: 1px solid var(--border-gray);
+        border-radius: 14px;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.06);
+        transition:
+            transform 0.25s ease,
+            box-shadow 0.25s ease,
+            border-color 0.25s ease;
     }
-    
+
+    /* Decorative circle inside each feature card */
+    .feature-card::after {
+        content: "";
+        position: absolute;
+        width: 120px;
+        height: 120px;
+        right: -70px;
+        bottom: -70px;
+        background-color: var(--light-red);
+        border-radius: 50%;
+        transition: transform 0.25s ease;
+    }
+
+    .feature-card:hover {
+        border-color: rgba(204, 0, 0, 0.35);
+        box-shadow: 0 16px 34px rgba(70, 0, 0, 0.11);
+        transform: translateY(-7px);
+    }
+
+    .feature-card:hover::after {
+        transform: scale(1.25);
+    }
+
+    /* Red number icon on each feature card */
+    .feature-icon {
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        margin-bottom: 24px;
+        color: var(--white);
+        background-color: var(--red);
+        border-radius: 12px;
+        font-size: 23px;
+        font-weight: 800;
+        box-shadow: 0 8px 18px rgba(204, 0, 0, 0.2);
+    }
+
+    /* Feature card heading */
     .feature-card h3 {
-        color: #2c3e50;
-        margin-bottom: 15px;
+        margin: 0 0 13px;
+        color: var(--black);
+        font-size: 21px;
+        line-height: 1.3;
     }
-    
+
+    /* Feature card paragraph */
     .feature-card p {
-        color: #34495e;
+        margin: 0;
+        color: var(--gray);
+        line-height: 1.75;
     }
-    
+
+    /* Bottom call-to-action section */
+    .bottom-cta {
+        margin-top: 80px;
+        padding: 52px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 35px;
+        color: var(--white);
+        background-color: var(--black);
+        border-radius: 18px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Bottom call-to-action heading */
+    .bottom-cta h2 {
+        margin: 0 0 8px;
+        font-size: clamp(27px, 4vw, 38px);
+        line-height: 1.2;
+    }
+
+    /* Bottom call-to-action paragraph */
+    .bottom-cta p {
+        max-width: 620px;
+        margin: 0;
+        color: #d0d0d0;
+    }
+
+    /* Red button inside the bottom section */
+    .bottom-cta .cta-button {
+        flex-shrink: 0;
+        color: var(--white);
+        background-color: var(--red);
+        border-color: var(--red);
+    }
+
+    /* Bottom button hover effect */
+    .bottom-cta .cta-button:hover {
+        background-color: var(--dark-red);
+        border-color: var(--dark-red);
+    }
+
+    /* Footer background and text color */
     .footer {
-        text-align: center;
-        padding: 20px;
-        color: #7f8c8d;
-        border-top: 1px solid #eee;
-        margin-top: 40px;
+        color: #cccccc;
+        background-color: #0e0e0e;
+    }
+
+    /* Footer content layout */
+    .footer-content {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 30px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+    }
+
+    /* Footer logo styling */
+    .footer-logo {
+        color: var(--white);
+        font-weight: 800;
+    }
+
+    /* Footer logo accent color */
+    .footer-logo span {
+        color: var(--red);
+    }
+
+    /* Footer copyright text */
+    .footer p {
+        margin: 0;
+        font-size: 14px;
+    }
+
+    /* Tablet layout adjustments */
+    @media (max-width: 900px) {
+        .hero-content {
+            grid-template-columns: 1fr;
+            gap: 55px;
+            padding-top: 70px;
+            padding-bottom: 80px;
+            text-align: center;
+        }
+
+        .hero-description {
+            margin-right: auto;
+            margin-left: auto;
+        }
+
+        .hero-actions {
+            justify-content: center;
+        }
+
+        .brief-preview {
+            width: min(100%, 520px);
+            margin: 0 auto;
+            text-align: left;
+            transform: none;
+        }
+
+        .features {
+            grid-template-columns: 1fr;
+        }
+
+        .feature-card {
+            min-height: 0;
+        }
+
+        .bottom-cta {
+            padding: 42px 32px;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
+
+    /* Mobile layout adjustments */
+    @media (max-width: 600px) {
+        .header-content {
+            min-height: auto;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 23px;
+        }
+
+        .nav-links {
+            width: 100%;
+        }
+
+        .nav-links a {
+            flex: 1;
+            text-align: center;
+        }
+
+        .hero-content {
+            min-height: auto;
+            padding: 62px 20px 70px;
+        }
+
+        .hero h1 {
+            font-size: 42px;
+            letter-spacing: -1.5px;
+        }
+
+        .hero-description {
+            font-size: 17px;
+        }
+
+        .hero-actions {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .cta-button,
+        .secondary-button {
+            width: 100%;
+        }
+
+        .brief-preview {
+            padding: 18px;
+        }
+
+        .main-content {
+            padding: 65px 20px;
+        }
+
+        .feature-card {
+            padding: 27px;
+        }
+
+        .bottom-cta {
+            margin-top: 60px;
+            padding: 34px 25px;
+        }
+
+        .footer-content {
+            flex-direction: column;
+            text-align: center;
+        }
     }
 </style>
 </head>
+
 <body>
-    <div class="header">
-        <div class="logo">WebBreif</div>
-        <div class="nav-links">
-            <a href="/login">Login</a>
-            <a href="/register">Register</a>
-        </div>
-    </div>
 
-    <div class="hero">
-        <h1>Welcome to WebBreif</h1>
-        <p>Your personalized daily news speedrunning platform. Sign in to access your dashboard and view your custom news breif.</p>
-        <a href="/login" class="cta-button">Get Started</a>
-    </div>
+<!-- Main website header -->
+<header class="site-header">
+    <div class="header-content">
 
-    <div class="features">
-        <div class="feature-card">
-            <h3>Personalized News Feed</h3>
-            <p>Get news headlines and links based on your source selctions. </p>
+        <!-- Website logo -->
+        <div class="logo">
+            <div class="logo-mark">W</div>
+            <div>Web<span class="logo-accent">Brief</span></div>
         </div>
-        <div class="feature-card">
-            <h3>Become a Supporter</h3>
-            <p>Increased soruce limits and optional banner ad hiding.</p>
-        </div>
-        <div class="feature-card">
-            <h3>Find the end of the page again.</h3>
-            <p>Get only the news you want, then get on with your day.</p>
-        </div>
-    </div>
 
-    <div class="footer">
-        <p>&copy; 2026 WebBreif  - All rights reserved.</p>
+        <!-- Login and register navigation links -->
+        <nav class="nav-links" aria-label="Main navigation">
+            <a href="{{ url_for('login') }}" class="login-link">Login</a>
+            <a href="{{ url_for('register') }}" class="register-link">Register</a>
+        </nav>
     </div>
+</header>
+
+<!-- Main page content -->
+<main>
+
+    <!-- Hero section with headline and preview card -->
+    <section class="hero">
+        <div class="hero-content">
+
+            <!-- Hero text and action buttons -->
+            <div class="hero-text">
+
+                <!-- Small label above the headline -->
+                <div class="eyebrow">
+                    <span class="eyebrow-dot"></span>
+                    Your news. Your way.
+                </div>
+
+                <!-- Main page headline -->
+                <h1>News without the endless scrolling.</h1>
+
+                <!-- Short description of the website -->
+                <p class="hero-description">
+                    Your personalized daily news speedrunning platform.
+                    Sign in to access your dashboard and view a custom news
+                    brief built from the sources you choose.
+                </p>
+
+                <!-- Main action buttons -->
+                <div class="hero-actions">
+                    <a href="{{ url_for('login') }}" class="cta-button">
+                        Get Started
+                    </a>
+
+                    <a href="{{ url_for('register') }}" class="secondary-button">
+                        Create an Account
+                    </a>
+                </div>
+            </div>
+
+            <!-- Example daily news brief preview -->
+            <div class="brief-preview" aria-label="Example daily news brief">
+
+                <!-- Preview card header -->
+                <div class="preview-header">
+                    <strong>Today's Brief</strong>
+                    <span class="preview-label">Personalized</span>
+                </div>
+
+                <!-- First preview story -->
+                <div class="preview-story">
+                    <div class="story-number">1</div>
+                    <div class="story-content">
+                        <h3>Your top stories in one place</h3>
+                        <p>
+                            See important headlines selected from your
+                            preferred sources.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Second preview story -->
+                <div class="preview-story">
+                    <div class="story-number">2</div>
+                    <div class="story-content">
+                        <h3>Skip the clutter</h3>
+                        <p>
+                            Quickly scan the stories that matter without
+                            an endless feed.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Third preview story -->
+                <div class="preview-story">
+                    <div class="story-number">3</div>
+                    <div class="story-content">
+                        <h3>Finish your daily brief</h3>
+                        <p>
+                            Reach the end of the page and get on with
+                            your day.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features and bottom call-to-action section -->
+    <section class="main-content">
+
+        <!-- Features section heading -->
+        <div class="section-heading">
+            <span>Why WebBrief?</span>
+            <h2>A faster and more focused way to stay informed</h2>
+            <p>
+                Choose your sources, review your personalized headlines,
+                and spend less time searching for relevant news.
+            </p>
+        </div>
+
+        <!-- Feature cards -->
+        <div class="features">
+
+            <!-- Personalized news feed feature -->
+            <article class="feature-card">
+                <div class="feature-icon">01</div>
+                <h3>Personalized News Feed</h3>
+                <p>
+                    Get news headlines and article links based on the
+                    sources you select for your personal dashboard.
+                </p>
+            </article>
+
+            <!-- Supporter feature -->
+            <article class="feature-card">
+                <div class="feature-icon">02</div>
+                <h3>Become a Supporter</h3>
+                <p>
+                    Unlock increased source limits and the option to hide
+                    banner advertisements for a cleaner experience.
+                </p>
+            </article>
+
+            <!-- Focused news experience feature -->
+            <article class="feature-card">
+                <div class="feature-icon">03</div>
+                <h3>Reach the End Again</h3>
+                <p>
+                    Get only the news you want, finish your daily brief,
+                    and then get on with the rest of your day.
+                </p>
+            </article>
+        </div>
+
+        <!-- Bottom sign-in call-to-action -->
+        <div class="bottom-cta">
+            <div>
+                <h2>Ready to build your daily brief?</h2>
+                <p>
+                    Sign in to view your personalized dashboard and start
+                    following the news sources that matter to you.
+                </p>
+            </div>
+
+            <a href="{{ url_for('login') }}" class="cta-button">
+                Open WebBrief
+            </a>
+        </div>
+    </section>
+</main>
+
+<!-- Website footer -->
+<footer class="footer">
+    <div class="footer-content">
+
+        <!-- Footer logo -->
+        <div class="footer-logo">
+            Web<span>Brief</span>
+        </div>
+        
+    </div>
+</footer>
+
 </body>
 </html>
