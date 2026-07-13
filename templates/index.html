@@ -72,6 +72,14 @@
     .news-link:hover {
       text-decoration: underline;
     }
+    .news-source {
+      font-size: 0.85em;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .news-summary {
+      margin: 8px 0;
+    }
     .text-entry {
       background-color: #f8f9fa;
       padding: 15px;
@@ -135,7 +143,9 @@
   <h2>Personalized News Feed</h2>
   {% for item in news %}
   <div class="news-item">
+    <span class="muted news-source">{{ item.source }}</span>
     <h3 class="news-title">{{ item.title }}</h3>
+    <p class="news-summary">{{ item.summary }}</p>
     <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
   </div>
   {% endfor %}
