@@ -3,6 +3,7 @@
 from flask_login import UserMixin
 import database as db
 import bcrypt as crypto
+
 class user(UserMixin):
     def __init__(self, username, isLoggedIn=False):
         """Initializes a user object with a username"""
@@ -13,19 +14,18 @@ class user(UserMixin):
         """Returns the username as the user ID"""
         return str(self.username)
 
-def create_user(username, password):
+
+def create_user(username, password, email=None, first_name=None, last_name=None):
     """Creates a new user in the database"""
-    # Hashing password with bcrypt
     salt = crypto.gensalt()
     hashed_password = crypto.hashpw(password.encode('utf-8'), salt)
 
-    # Insert user into database
-    return_status = db.insert_user(username, hashed_password)
+    return_status = db.insert_user(username, hashed_password, email, first_name, last_name)
 
-    # Checking if the user was created successfully
     if return_status == 1:
         return user(username, True)
     return None
+
 
 def authenticate_user(username, password):
     """Authenticates a user against the database"""
@@ -45,4 +45,14 @@ def verify_user(username, password):
     if authenticate_user(username, password):
         return user(username, True)
     return None
+
+
+def get_user_profile(username):
+    """Retrieves user profile and settings"""
+    return db.retrieve_user_profile(username)
+
+
+def update_user_settings(username, email, first_name, last_name, theme, digest_frequency, notifications_enabled):
+    """Updates the user's stored settings"""
+    return db.update_user_settings(username, email, first_name, last_name, theme, digest_frequency, notifications_enabled)
 

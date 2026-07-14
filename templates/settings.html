@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Settings - Tiny Local News App</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+      background-color: #f9fbff;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .settings-card {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+    }
+
+    .settings-card h1 {
+      margin-bottom: 20px;
+      color: #2c3e50;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #34495e;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #3498db;
+    }
+
+    .settings-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    .submit-button,
+    .secondary-button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    .submit-button {
+      background-color: #3498db;
+      color: white;
+    }
+
+    .submit-button:hover {
+      background-color: #2980b9;
+    }
+
+    .secondary-button {
+      background-color: #ecf0f1;
+      color: #2c3e50;
+    }
+
+    .secondary-button:hover {
+      background-color: #dfe4ea;
+    }
+
+    .message {
+      margin-top: 18px;
+      color: #2c3e50;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>User Settings</h1>
+      <p>Update your account details and preferences.</p>
+    </div>
+    <div>
+      <a href="/dashboard" class="secondary-button">Back to Dashboard</a>
+    </div>
+  </div>
+
+  <div class="settings-card">
+    <form id="settingsForm">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ profile.email or '' }}">
+      </div>
+
+      <div class="form-group">
+        <label for="first_name">First Name</label>
+        <input type="text" id="first_name" name="first_name" value="{{ profile.first_name or '' }}">
+      </div>
+
+      <div class="form-group">
+        <label for="last_name">Last Name</label>
+        <input type="text" id="last_name" name="last_name" value="{{ profile.last_name or '' }}">
+      </div>
+
+      <div class="form-group">
+        <label for="theme">Theme</label>
+        <select id="theme" name="theme">
+          <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>Light</option>
+          <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>Dark</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="digest_frequency">Digest Frequency</label>
+        <select id="digest_frequency" name="digest_frequency">
+          <option value="daily" {% if profile.digest_frequency == 'daily' %}selected{% endif %}>Daily</option>
+          <option value="weekly" {% if profile.digest_frequency == 'weekly' %}selected{% endif %}>Weekly</option>
+          <option value="none" {% if profile.digest_frequency == 'none' %}selected{% endif %}>No digest</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="notifications_enabled" name="notifications_enabled" {% if profile.notifications_enabled %}checked{% endif %}>
+          Enable email notifications
+        </label>
+      </div>
+
+      <div class="settings-actions">
+        <button type="submit" class="submit-button">Save Settings</button>
+        <a href="/dashboard" class="secondary-button">Cancel</a>
+      </div>
+
+      <div id="message" class="message"></div>
+    </form>
+  </div>
+
+  <script>
+    document.getElementById('settingsForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+
+      const data = {
+        email: document.getElementById('email').value,
+        first_name: document.getElementById('first_name').value,
+        last_name: document.getElementById('last_name').value,
+        theme: document.getElementById('theme').value,
+        digest_frequency: document.getElementById('digest_frequency').value,
+        notifications_enabled: document.getElementById('notifications_enabled').checked
+      };
+
+      const response = await fetch('/settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data)
+      });
+
+      const result = await response.json();
+      const messageElement = document.getElementById('message');
+
+      if (response.ok && result.success) {
+        messageElement.textContent = 'Settings saved successfully.';
+      } else {
+        messageElement.textContent = 'Unable to save settings. Please try again.';
+      }
+    });
+  </script>
+</body>
+</html>

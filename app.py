@@ -16,7 +16,13 @@ import bcrypt as crypto
 
 load_dotenv()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-client = genai.Client(api_key=GEMINI_API_KEY)
+client = None
+if GEMINI_API_KEY:
+    try:
+        client = genai.Client(api_key=GEMINI_API_KEY)
+    except Exception as e:
+        print(f"Warning: Gemini client initialization failed: {e}")
+        client = None
 
 app = Flask(__name__)
 app.secret_key = "SuperSecretKey" # TODO: probably should be changed
@@ -39,6 +45,10 @@ def get_article_text(url):
     return " ".join(p.get_text(strip=True) for p in paragraphs)[:3000]
 
 def summarize(article_text):
+    # If no Gemini client is configured, return a friendly placeholder.
+    if client is None:
+        return "Summary unavailable (no Gemini API key configured)."
+
     try:
         response = client.models.generate_content(
             model="gemini-3.1-flash-lite",
@@ -101,6 +111,9 @@ def handle_register():
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
+    email = data.get('email')
+    first_name = data.get('first_name')
+    last_name = data.get('last_name')
 
     # Validate input
     if not username or not password:
@@ -110,7 +123,7 @@ def handle_register():
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
     try:
         # Create user using your existing user manager
-        new_user = manager.create_user(username, password)
+        new_user = manager.create_user(username, password, email, first_name, last_name)
 
         if new_user:
             return jsonify({'success': True})
@@ -118,6 +131,7 @@ def handle_register():
             return jsonify({'error': 'Username already exists or registration failed'}), 400
 
     except Exception as e:
+        print(f"Registration failed: {e}")
         return jsonify({'error': str(e)}), 400
 
 # Dashboard route - only accessible to logged-in users
@@ -128,7 +142,42 @@ def dashboard():
     user_news = get_user_news(current_user.username)
     return render_template('index.html',
                          news=user_news,
-                         username=current_user.username)
+                         username=current_user.username,
+                         text_entries=[])
+
+@app.route('/settings')
+@login_required
+def settings():
+    profile = manager.get_user_profile(current_user.username)
+    if profile is None:
+        return redirect(url_for('dashboard'))
+    return render_template('settings.html', profile=profile)
+
+@app.route('/settings', methods=['POST'])
+@login_required
+def settings_submit():
+    data = request.get_json()
+    email = data.get('email')
+    first_name = data.get('first_name')
+    last_name = data.get('last_name')
+    theme = data.get('theme', 'light')
+    digest_frequency = data.get('digest_frequency', 'daily')
+    notifications_enabled = bool(data.get('notifications_enabled', True))
+
+    result = manager.update_user_settings(
+        current_user.username,
+        email,
+        first_name,
+        last_name,
+        theme,
+        digest_frequency,
+        notifications_enabled
+    )
+
+    if result == 1:
+        return jsonify({'success': True})
+
+    return jsonify({'error': 'Failed to save settings'}), 400
 
 # Login route
 @app.route('/login', methods=['GET'])
