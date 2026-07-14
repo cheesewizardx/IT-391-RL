@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from flask import Flask, jsonify, render_template, url_for, redirect, request
-from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
+from flask import Flask, jsonify, render_template, url_for, request
+from flask_login import login_user, login_required, logout_user, current_user
 import flask_login
 import requests 
 from bs4 import BeautifulSoup
@@ -9,10 +9,11 @@ from google import genai
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 import database as db
 import user_manager as manager
+
+load_dotenv()
+client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
 app = Flask(__name__)
 app.secret_key = "SuperSecretKey" # TODO: probably should be changed
@@ -99,12 +100,14 @@ def load_user(username):
 @app.route("/login/submit", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        data = request.get_json(silent=True)
+        data = request.get_json(silent=True) or {}
         username = data.get("username")
         password = data.get("password")
         
         if manager.authenticate_user(username, password):
-            user = manager.user(username, True)
+            normalized_username, _ = manager.validate_username(username)
+            assert normalized_username is not None
+            user = manager.user(normalized_username, True)
             login_user(user)
             return jsonify({"redirect": url_for("home")})
         return jsonify({"error": "Invalid username or password"}), 401
@@ -112,12 +115,47 @@ def login():
 
 @app.route("/login/create", methods=["POST"])
 def create_user():
-    data = request.get_json(silent=True)
+    data = request.get_json(silent=True) or {}
     username = data.get("username")
     password = data.get("password")
-    if manager.create_user(username, password):
+
+    normalized_username, validation_error = manager.validate_account(username, password)
+    if validation_error:
+        return jsonify({"error": validation_error}), 400
+
+    if manager.create_user(normalized_username, password):
         return jsonify({"message": "User created successfully"}), 201
-    return jsonify({"error": "Error creating user"}), 400
+    return jsonify({"error": "Username already exists or account could not be created"}), 400
+
+@app.route("/account/password", methods=["POST"])
+@login_required
+def change_password():
+    data = request.get_json(silent=True) or {}
+    success, error = manager.change_password(
+        current_user.username,
+        data.get("current_password"),
+        data.get("new_password")
+    )
+
+    if success:
+        return jsonify({"message": "Password changed successfully"})
+
+    status_code = 401 if error == "Current password is incorrect" else 400
+    return jsonify({"error": error}), status_code
+
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    data = request.get_json(silent=True) or {}
+    username = current_user.username
+    success, error = manager.delete_user(username, data.get("password"))
+
+    if success:
+        logout_user()
+        return jsonify({"message": "Account deleted successfully", "redirect": url_for("login")})
+
+    status_code = 401 if error == "Password is incorrect" else 400
+    return jsonify({"error": error}), status_code
 
 @app.route("/logout", methods=["POST"])
 def logout():
@@ -135,7 +173,7 @@ def api_news():
 
 @app.route("/api/text", methods=["POST"])
 def api_text():
-    data = request.get_json(silent=True)
+    data = request.get_json(silent=True) or {}
     text = data.get("text")
     return jsonify(insert_text(text))
 

@@ -2,6 +2,17 @@
 
 import psycopg
 
+
+def ensure_users_table(cursor):
+    """Creates the users table when it does not already exist."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            username VARCHAR(50) PRIMARY KEY,
+            hashed_password TEXT NOT NULL
+        )
+    """)
+
+
 def insert_text(text : str) -> int:
     """Inserts text into the database, 1 if successful, 0 if not"""
     db = create_connection()
@@ -20,7 +31,7 @@ def retrieve_text() -> list:
     """Retrieves all stored entries from the database"""
     db = create_connection()
     if db is None:
-        return 0
+        return []
     try:
         with db.cursor() as cursor:
             cursor.execute("SELECT words FROM testing")
@@ -39,7 +50,7 @@ def create_connection():
         conn = psycopg.connect(
             dbname="Website_Testing",
             user="postgres",
-            password="",
+            password="admin",
             host="localhost",
             port="5432"
         )
@@ -49,7 +60,7 @@ def create_connection():
         print(f"The error '{e}' occurred")
         return None
     
-def insert_user(username: str, hashed_password: str) -> int:
+def insert_user(username: str, hashed_password: bytes) -> int:
     """Inserts a new user into the database"""
     db = create_connection()
 
@@ -58,16 +69,22 @@ def insert_user(username: str, hashed_password: str) -> int:
     
     try:
         with db.cursor() as cursor:
-            cursor.execute("INSERT INTO users VALUES (%s, %s)", [username, hashed_password.decode('utf-8')])
+            ensure_users_table(cursor)
+            cursor.execute(
+                "INSERT INTO users (username, hashed_password) VALUES (%s, %s)",
+                [username, hashed_password.decode('utf-8')]
+            )
             db.commit()
             print("User inserted successfully")
+            return 1
     except psycopg.Error as e:
         print(f"The error '{e}' occurred")
+        db.rollback()
         return 0
-    
-    return 1
+    finally:
+        db.close()
 
-def retrieve_user_password(username: str) -> str:
+def retrieve_user_password(username: str) -> bytes | None:
     """Retrieves the hashed password for a given username from the database"""
     db = create_connection()
 
@@ -76,6 +93,8 @@ def retrieve_user_password(username: str) -> str:
     
     try:
         with db.cursor() as cursor:
+            ensure_users_table(cursor)
+            db.commit()
             cursor.execute("SELECT hashed_password FROM users WHERE username = %s", [username])
             result = cursor.fetchone()
             if result:
@@ -84,5 +103,53 @@ def retrieve_user_password(username: str) -> str:
                 return None 
     except psycopg.Error as e:
         print(f"The error '{e}' occurred")
+        db.rollback()
         return None
+    finally:
+        db.close()
+
+
+def update_user_password(username: str, hashed_password: bytes) -> int:
+    """Updates a user's hashed password."""
+    db = create_connection()
+
+    if db is None:
+        return 0
+
+    try:
+        with db.cursor() as cursor:
+            ensure_users_table(cursor)
+            cursor.execute(
+                "UPDATE users SET hashed_password = %s WHERE username = %s",
+                [hashed_password.decode('utf-8'), username]
+            )
+            db.commit()
+            return 1 if cursor.rowcount == 1 else 0
+    except psycopg.Error as e:
+        print(f"The error '{e}' occurred")
+        db.rollback()
+        return 0
+    finally:
+        db.close()
+
+
+def delete_user(username: str) -> int:
+    """Deletes a user from the database."""
+    db = create_connection()
+
+    if db is None:
+        return 0
+
+    try:
+        with db.cursor() as cursor:
+            ensure_users_table(cursor)
+            cursor.execute("DELETE FROM users WHERE username = %s", [username])
+            db.commit()
+            return 1 if cursor.rowcount == 1 else 0
+    except psycopg.Error as e:
+        print(f"The error '{e}' occurred")
+        db.rollback()
+        return 0
+    finally:
+        db.close()
 
