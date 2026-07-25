@@ -2,7 +2,40 @@ CREATE TABLE testing(
     words VarChar(100)
 );
 
-CREATE TABLE users(
-    username varChar(100) unique,
-    hashed_password varChar(100)
-)
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(100) UNIQUE,
+    hashed_password VARCHAR(100)
+);
+
+
+-- Create the sources table
+CREATE TABLE IF NOT EXISTS sources (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    url TEXT,
+    category VARCHAR(100),
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create the user_sources junction table for many-to-many relationship
+CREATE TABLE IF NOT EXISTS user_sources (
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+    subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, source_id)
+);
+
+CREATE TABLE IF NOT EXISTS articles (
+    id SERIAL PRIMARY KEY,
+    source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+    title VARCHAR(500) NOT NULL,
+    link TEXT UNIQUE,
+    summary TEXT,
+    published_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_articles_source_id ON articles(source_id);
+CREATE INDEX IF NOT EXISTS idx_articles_published_at ON articles(published_at);
