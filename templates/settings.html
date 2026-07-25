@@ -1,3 +1,4 @@
+<!-- This would be an enhanced settings.html with source management -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,6 +30,7 @@
       border-radius: 10px;
       padding: 24px;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      margin-bottom: 30px;
     }
 
     .settings-card h1 {
@@ -102,6 +104,45 @@
       margin-top: 18px;
       color: #2c3e50;
     }
+
+    .source-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid #eee;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    .source-name {
+      font-weight: bold;
+    }
+
+    .source-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .delete-button {
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .delete-button:hover {
+      background-color: #c0392b;
+    }
+
+    .add-source-form {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: #f8f9fa;
+      border-radius: 6px;
+    }
   </style>
 </head>
 <body>
@@ -116,6 +157,7 @@
   </div>
 
   <div class="settings-card">
+    <h2>User Profile Settings</h2>
     <form id="settingsForm">
       <div class="form-group">
         <label for="email">Email</label>
@@ -135,7 +177,7 @@
       <div class="form-group">
         <label for="theme">Theme</label>
         <select id="theme" name="theme">
-          <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>Light</option>
+          <option value="light" {% if (profile.theme == 'light' or not profile.theme) %}selected{% endif %}>Light</option>
           <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>Dark</option>
         </select>
       </div>
@@ -157,15 +199,78 @@
       </div>
 
       <div class="settings-actions">
-        <button type="submit" class="submit-button">Save Settings</button>
+        <button type="submit" class="submit-button">Save Profile Settings</button>
         <a href="/dashboard" class="secondary-button">Cancel</a>
       </div>
 
-      <div id="message" class="message"></div>
+      <div id="profile-message" class="message"></div>
     </form>
   </div>
 
+  <div class="settings-card">
+    <h2>News Sources Management</h2>
+    <p>Manage the news sources you want to follow.</p>
+    
+    <div id="sources-list">
+      <!-- Sources will be populated here by JavaScript -->
+    </div>
+    
+    <div class="add-source-form">
+      <h3>Add New Source</h3>
+      <form id="addSourceForm">
+        <div class="form-group">
+          <label for="source-name">Source Name</label>
+          <input type="text" id="source-name" name="source-name" required>
+        </div>
+        <div class="form-group">
+          <label for="source-url">Source URL</label>
+          <input type="url" id="source-url" name="source-url" required>
+        </div>
+        <button type="submit" class="submit-button">Add Source</button>
+      </form>
+    </div>
+  </div>
+
   <script>
+    // Load sources when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      loadSources();
+    });
+
+    // Load existing sources
+    async function loadSources() {
+      try {
+        const response = await fetch('/sources');
+        const sources = await response.json();
+        displaySources(sources);
+      } catch (error) {
+        console.error('Error loading sources:', error);
+      }
+    }
+
+    // Display sources in the UI
+    function displaySources(sources) {
+      const sourcesList = document.getElementById('sources-list');
+      
+      if (!sources || sources.length === 0) {
+        sourcesList.innerHTML = '<p>No sources added yet.</p>';
+        return;
+      }
+      
+      sourcesList.innerHTML = sources.map(source => `
+        <div class="source-item">
+          <div>
+            <span class="source-name">${source.name}</span> - 
+            <a href="${source.url}" target="_blank">${source.url}</a>
+          </div>
+          <div class="source-actions">
+            <button class="delete-button" onclick="deleteSource('${source.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Handle profile settings form submission
     document.getElementById('settingsForm').addEventListener('submit', async function (e) {
       e.preventDefault();
 
@@ -187,14 +292,69 @@
       });
 
       const result = await response.json();
-      const messageElement = document.getElementById('message');
+      const messageElement = document.getElementById('profile-message');
 
       if (response.ok && result.success) {
-        messageElement.textContent = 'Settings saved successfully.';
+        messageElement.textContent = 'Profile settings saved successfully.';
+        messageElement.style.color = '#27ae60';
       } else {
-        messageElement.textContent = 'Unable to save settings. Please try again.';
+        messageElement.textContent = 'Unable to save profile settings. Please try again.';
+        messageElement.style.color = '#e74c3c';
       }
     });
+
+    // Handle adding new source
+    document.getElementById('addSourceForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+
+      const name = document.getElementById('source-name').value;
+      const url = document.getElementById('source-url').value;
+
+      try {
+        const response = await fetch('/sources', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ name, url })
+        });
+
+        const result = await response.json();
+        
+        if (response.ok) {
+          document.getElementById('source-name').value = '';
+          document.getElementById('source-url').value = '';
+          loadSources(); // Reload sources list
+        } else {
+          alert('Error adding source: ' + result.error);
+        }
+      } catch (error) {
+        console.error('Error adding source:', error);
+        alert('Error adding source. Please try again.');
+      }
+    });
+
+    // Delete a source
+    async function deleteSource(sourceId) {
+      if (!confirm('Are you sure you want to delete this source?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/sources/${sourceId}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          loadSources(); // Reload sources list
+        } else {
+          alert('Error deleting source. Please try again.');
+        }
+      } catch (error) {
+        console.error('Error deleting source:', error);
+        alert('Error deleting source. Please try again.');
+      }
+    }
   </script>
 </body>
 </html>
