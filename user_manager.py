@@ -112,4 +112,3 @@ def get_user_news(username):
 
     return articles
 
-d
