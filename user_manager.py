@@ -5,14 +5,15 @@ import database as db
 import bcrypt as crypto
 
 class user(UserMixin):
-    def __init__(self, username, isLoggedIn=False):
+    def __init__(self, user_id, username, isLoggedIn=False):
         """Initializes a user object with a username"""
+        self.id = user_id
         self.username = username
         self.isLoggedIn = isLoggedIn
 
     def get_id(self):
-        """Returns the username as the user ID"""
-        return str(self.username)
+        """Returns the user ID"""
+        return str(self.id)
 
 
 def create_user(username, password, email=None, first_name=None, last_name=None):
@@ -56,7 +57,7 @@ def update_user_settings(username, email, first_name, last_name, theme, digest_h
     """Updates the user's stored settings"""
     return db.update_user_settings(username, email, first_name, last_name, theme, digest_hours, notifications_enabled)
 
-def get_user(username):
+def get_user_name(username):
     """Loads a user from the database for Flask-Login"""
     profile = db.retrieve_user_profile(username)
 
@@ -64,3 +65,13 @@ def get_user(username):
         return user(username, True)
 
     return None
+
+def get_user_id(username):
+    """Retrieves the user ID for a given username"""
+    profile = db.retrieve_user_profile(username)
+
+    if profile:
+        return profile.get('id')
+
+    return None
+
