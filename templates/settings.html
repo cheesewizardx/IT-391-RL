@@ -143,6 +143,59 @@
       background-color: #f8f9fa;
       border-radius: 6px;
     }
+
+    .subscription-button {
+      width: 120px;
+      padding: 8px 12px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .subscribed-button {
+      background-color: #27ae60;
+      color: white;
+    }
+
+    .subscribed-button:hover {
+      background-color: #e74c3c;
+    }
+
+    .subscribed-button:hover::after {
+      content: "Unsubscribe";
+    }
+
+    .subscribed-button:hover {
+      font-size: 0;
+    }
+
+    .subscribed-button:hover::after {
+      font-size: 14px;
+    }
+
+
+    .unsubscribed-button {
+      background-color: #ecf0f1;
+      color: #2c3e50;
+    }
+
+    .unsubscribed-button:hover {
+      background-color: #3498db;
+      color: white;
+    }
+
+    .unsubscribed-button:hover::after {
+      content: "Subscribe";
+    }
+
+    .unsubscribed-button:hover {
+      font-size: 0;
+    }
+
+    .unsubscribed-button:hover::after {
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -207,153 +260,142 @@
     </form>
   </div>
 
-  <div class="settings-card">
-    <h2>News Sources Management</h2>
-    <p>Manage the news sources you want to follow.</p>
-    
-    <div id="sources-list">
-      <!-- Sources will be populated here by JavaScript -->
-    </div>
-    
-    <div class="add-source-form">
-      <h3>Add New Source</h3>
-      <form id="addSourceForm">
-        <div class="form-group">
-          <label for="source-name">Source Name</label>
-          <input type="text" id="source-name" name="source-name" required>
-        </div>
-        <div class="form-group">
-          <label for="source-url">Source URL</label>
-          <input type="url" id="source-url" name="source-url" required>
-        </div>
-        <button type="submit" class="submit-button">Add Source</button>
-      </form>
-    </div>
+<div class="settings-card">
+  <h2>News Source Management</h2>
+  <p>Select the news sources you want included in your personalized feed.</p>
+
+  <h3>Your Subscribed Sources</h3>
+  <div id="subscribed-sources">
+    Loading...
   </div>
+
+
+  <h3 style="margin-top:30px;">Available Sources</h3>
+  <div id="available-sources">
+    Loading...
+  </div>
+</div>
 
   <script>
     // Load sources when page loads
     document.addEventListener('DOMContentLoaded', function() {
-      loadSources();
+        loadSources();
     });
 
-    // Load existing sources
+
     async function loadSources() {
-      try {
-        const response = await fetch('/sources');
-        const sources = await response.json();
-        displaySources(sources);
-      } catch (error) {
-        console.error('Error loading sources:', error);
-      }
+        try {
+            const response = await fetch('/sources');
+            const data = await response.json();
+
+            displaySubscribedSources(data.subscribed);
+            displayAvailableSources(data.available);
+
+        } catch(error) {
+            console.error("Error loading sources:", error);
+        }
     }
 
-    // Display sources in the UI
-    function displaySources(sources) {
-      const sourcesList = document.getElementById('sources-list');
-      
-      if (!sources || sources.length === 0) {
-        sourcesList.innerHTML = '<p>No sources added yet.</p>';
-        return;
-      }
-      
-      sourcesList.innerHTML = sources.map(source => `
-        <div class="source-item">
-          <div>
-            <span class="source-name">${source.name}</span> - 
-            <a href="${source.url}" target="_blank">${source.url}</a>
-          </div>
-          <div class="source-actions">
-            <button class="delete-button" onclick="deleteSource('${source.id}')">Delete</button>
-          </div>
-        </div>
-      `).join('');
+
+    function displaySubscribedSources(sources) {
+
+        const container = document.getElementById('subscribed-sources');
+
+        if (!sources.length) {
+            container.innerHTML = "<p>No subscribed sources.</p>";
+            return;
+        }
+
+
+        container.innerHTML = sources.map(source => `
+            <div class="source-item">
+
+                <div>
+                    <span class="source-name">
+                        ${source.name}
+                    </span>
+                    <br>
+                    <a href="${source.url}" target="_blank">
+                        ${source.url}
+                    </a>
+                </div>
+
+                <button
+                    class="subscription-button subscribed-button"
+                    onclick="toggleSubscription(${source.id})">
+                    Subscribed
+                </button>
+
+            </div>
+        `).join('');
     }
 
-    // Handle profile settings form submission
-    document.getElementById('settingsForm').addEventListener('submit', async function (e) {
-      e.preventDefault();
 
-      const data = {
-        email: document.getElementById('email').value,
-        first_name: document.getElementById('first_name').value,
-        last_name: document.getElementById('last_name').value,
-        theme: document.getElementById('theme').value,
-        digest_hours: document.getElementById('digest_hours').value,
-        notifications_enabled: document.getElementById('notifications_enabled').checked
-      };
 
-      const response = await fetch('/settings', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-      });
+    function displayAvailableSources(sources) {
 
-      const result = await response.json();
-      const messageElement = document.getElementById('profile-message');
+        const container = document.getElementById('available-sources');
 
-      if (response.ok && result.success) {
-        messageElement.textContent = 'Profile settings saved successfully.';
-        messageElement.style.color = '#27ae60';
-      } else {
-        messageElement.textContent = 'Unable to save profile settings. Please try again.';
-        messageElement.style.color = '#e74c3c';
-      }
-    });
-
-    // Handle adding new source
-    document.getElementById('addSourceForm').addEventListener('submit', async function (e) {
-      e.preventDefault();
-
-      const name = document.getElementById('source-name').value;
-      const url = document.getElementById('source-url').value;
-
-      try {
-        const response = await fetch('/sources', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ name, url })
-        });
-
-        const result = await response.json();
-        
-        if (response.ok) {
-          document.getElementById('source-name').value = '';
-          document.getElementById('source-url').value = '';
-          loadSources(); // Reload sources list
-        } else {
-          alert('Error adding source: ' + result.error);
+        if (!sources.length) {
+            container.innerHTML = "<p>No more sources available.</p>";
+            return;
         }
-      } catch (error) {
-        console.error('Error adding source:', error);
-        alert('Error adding source. Please try again.');
-      }
-    });
 
-    // Delete a source
-    async function deleteSource(sourceId) {
-      if (!confirm('Are you sure you want to delete this source?')) {
-        return;
-      }
 
-      try {
-        const response = await fetch(`/sources/${sourceId}`, {
-          method: 'DELETE'
-        });
+        container.innerHTML = sources.map(source => `
+            <div class="source-item">
 
-        if (response.ok) {
-          loadSources(); // Reload sources list
-        } else {
-          alert('Error deleting source. Please try again.');
+                <div>
+                    <span class="source-name">
+                        ${source.name}
+                    </span>
+                    <br>
+                    <a href="${source.url}" target="_blank">
+                        ${source.url}
+                    </a>
+                </div>
+
+
+                <button
+                    class="subscription-button unsubscribed-button"
+                    onclick="toggleSubscription(${source.id})">
+                    Unsubscribed
+                </button>
+
+            </div>
+        `).join('');
+    }
+
+
+
+    async function toggleSubscription(sourceId) {
+
+        try {
+
+            const response = await fetch(
+                `/sources/${sourceId}/toggle`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                }
+            );
+
+
+            if(response.ok) {
+                loadSources();
+            }
+            else {
+                alert("Unable to update subscription.");
+            }
+
+        } catch(error) {
+
+            console.error(error);
+            alert("Error updating subscription.");
+
         }
-      } catch (error) {
-        console.error('Error deleting source:', error);
-        alert('Error deleting source. Please try again.');
-      }
     }
   </script>
 </body>

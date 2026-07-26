@@ -35,7 +35,8 @@ def ensure_users_table(cursor):
     """Ensure the users table exists with settings columns."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
-            username VARCHAR(50) PRIMARY KEY,
+            id SERIAL PRIMARY KEY,
+            username VARCHAR(50) UNIQUE NOT NULL,
             hashed_password TEXT NOT NULL,
             email TEXT,
             first_name TEXT,
@@ -65,7 +66,7 @@ def ensure_user_sources_table(cursor):
     """Ensure the user-sources association table exists."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS user_sources (
-            user_id VARCHAR(50) REFERENCES users(username) ON DELETE CASCADE,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
             source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
             subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, source_id)
@@ -312,7 +313,7 @@ def get_all_sources() -> list:
             db.close()
 
 
-def get_user_sources(username: str) -> list:
+def get_user_sources(user_id: int) -> list:
     """Retrieves all sources subscribed by a specific user"""
     db = create_connection()
     
@@ -329,10 +330,10 @@ def get_user_sources(username: str) -> list:
                 SELECT s.id, s.name, s.url, s.category, s.description 
                 FROM sources s
                 JOIN user_sources us ON s.id = us.source_id
-                JOIN users u ON us.user_id = u.username
-                WHERE u.username = %s
+                JOIN users u ON us.user_id = u.id
+                WHERE u.id = %s
                 ORDER BY s.name
-            """, [username])
+            """, [user_id])
             
             results = cursor.fetchall()
             return [
@@ -352,7 +353,7 @@ def get_user_sources(username: str) -> list:
             db.close()
 
 
-def subscribe_user_to_source(username: str, source_id: int) -> int:
+def subscribe_user_to_source(user_id: int, source_id: int) -> int:
     """Subscribes a user to a specific source"""
     db = create_connection()
     
@@ -367,10 +368,10 @@ def subscribe_user_to_source(username: str, source_id: int) -> int:
             
             cursor.execute(
                 "INSERT INTO user_sources (user_id, source_id) VALUES (%s, %s)",
-                [username, source_id]
+                [user_id, source_id]
             )
             db.commit()
-            print(f"User {username} subscribed to source {source_id}")
+            print(f"User {user_id} subscribed to source {source_id}")
             return 1
     except psycopg.IntegrityError:
         db.rollback()
@@ -386,7 +387,7 @@ def subscribe_user_to_source(username: str, source_id: int) -> int:
             db.close()
 
 
-def unsubscribe_user_from_source(username: str, source_id: int) -> int:
+def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
     """Unsubscribes a user from a specific source"""
     db = create_connection()
     
@@ -399,12 +400,12 @@ def unsubscribe_user_from_source(username: str, source_id: int) -> int:
             
             cursor.execute(
                 "DELETE FROM user_sources WHERE user_id = %s AND source_id = %s",
-                [username, source_id]
+                [user_id, source_id]
             )
             
             if cursor.rowcount > 0:
                 db.commit()
-                print(f"User {username} unsubscribed from source {source_id}")
+                print(f"User {user_id} unsubscribed from source {source_id}")
                 return 1
             else:
                 print("No subscription found to remove")
@@ -528,3 +529,132 @@ def update_article_summary(article_id, summary):
 
 def get_db_connection():
     return create_connection()
+
+def get_sources_for_user(user_id):
+    db = create_connection()
+
+    if not db:
+        return {
+            "subscribed": [],
+            "available": []
+        }
+
+    try:
+        with db.cursor() as cur:
+
+            cur.execute("""
+                SELECT s.id, s.name, s.url
+                FROM sources s
+                JOIN user_sources us
+                    ON s.id = us.source_id
+                WHERE us.user_id = %s
+                ORDER BY s.name
+            """, (user_id,))
+
+            subscribed = [
+                {
+                    "id": row[0],
+                    "name": row[1],
+                    "url": row[2]
+                }
+                for row in cur.fetchall()
+            ]
+
+
+            cur.execute("""
+                SELECT s.id, s.name, s.url
+                FROM sources s
+                WHERE s.id NOT IN
+                (
+                    SELECT source_id
+                    FROM user_sources
+                    WHERE user_id = %s
+                )
+                ORDER BY s.name
+            """, (user_id,))
+
+            available = [
+                {
+                    "id": row[0],
+                    "name": row[1],
+                    "url": row[2]
+                }
+                for row in cur.fetchall()
+            ]
+
+            return {
+                "subscribed": subscribed,
+                "available": available
+            }
+
+    except Exception as e:
+        print(e)
+
+        return {
+            "subscribed": [],
+            "available": []
+        }
+
+    finally:
+        db.close()
+
+
+
+def toggle_user_source_subscription(user_id, source_id):
+    """Toggle a user's subscription to a source"""
+    try:
+        with get_db_connection() as conn:
+            cur = conn.cursor()
+            # Check if the user is already subscribed
+            cur.execute("""
+                SELECT 1 FROM user_sources 
+                WHERE user_id = %s AND source_id = %s
+            """, (user_id, source_id))
+            if cur.fetchone():
+                # User is subscribed, so unsubscribe
+                cur.execute("""
+                    DELETE FROM user_sources 
+                    WHERE user_id = %s AND source_id = %s
+                """, (user_id, source_id))
+                conn.commit()
+                return {
+                    "success": True,
+                    "subscribed": False
+                }  # Now unsubscribed
+            else:
+                # User is not subscribed, so subscribe
+                cur.execute("""
+                    INSERT INTO user_sources (user_id, source_id) 
+                    VALUES (%s, %s)
+                """, (user_id, source_id))
+                conn.commit()
+                return {
+                    "success": True,
+                    "subscribed": True
+                }  # Now subscribed
+    except Exception as e:
+        print(f"Error toggling subscription: {e}")
+        return {
+            "success": False
+        }
+
+def retrieve_user_id (username: str) -> int:
+    """Retrieves the user ID for a given username"""
+    db = create_connection()
+
+    if not db:
+        return None
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute("SELECT id FROM users WHERE username = %s", [username])
+            result = cursor.fetchone()
+            if result:
+                return result[0]
+            return None
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        return None
+    finally:
+        if db:
+            db.close()

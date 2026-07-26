@@ -5,9 +5,9 @@ import database as db
 import bcrypt as crypto
 
 class user(UserMixin):
-    def __init__(self, user_id, username, isLoggedIn=False):
+    def __init__(self, username, isLoggedIn=False):
         """Initializes a user object with a username"""
-        self.id = user_id
+        self.id = self.set_user_id(username)
         self.username = username
         self.isLoggedIn = isLoggedIn
 
@@ -68,11 +68,13 @@ def get_user_name(username):
 
 def get_user_id(username):
     """Retrieves the user ID for a given username"""
-    profile = db.retrieve_user_profile(username)
+    return db.retrieve_user_id(username)
 
-    if profile:
-        return profile.get('id')
-
+def set_user_id(username):
+    """Sets the user ID for a given username"""
+    user_id = db.retrieve_user_id(username)
+    if user_id:
+        return user_id
     return None
 
 def get_user_name_by_id(user_id):

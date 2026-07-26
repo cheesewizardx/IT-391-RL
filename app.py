@@ -182,59 +182,42 @@ def update_settings():
                              error='An error occurred while updating settings')
 
 # Sources route - only accessible to logged-in users
-@app.route('/sources')
+@app.route('/sources', methods=['GET'])
 @login_required
-def sources():
-    # Get all sources from database
-    sources = db.get_all_sources()
-    
-    return render_template('sources.html', 
-                         username=current_user.username,
-                         sources=sources)
-
-# Handle adding a new source
-@app.route('/sources', methods=['POST'])
-@login_required
-def add_source():
+def get_sources():
     try:
-        name = request.form.get('name')
-        url = request.form.get('url')
-        
-        if not name or not url:
-            return render_template('sources.html', 
-                                 username=current_user.username,
-                                 error='Name and URL are required')
-        
-        # Add source to database
-        success = db.insert_source(name, url)
-        
-        if success:
-            return redirect(url_for('sources'))
-        else:
-            return render_template('sources.html', 
-                                 username=current_user.username,
-                                 error='Failed to add source')
-    except Exception as e:
-        print(f"Error adding source: {e}")
-        return render_template('sources.html', 
-                             username=current_user.username,
-                             error='An error occurred while adding source')
+        data = db.get_sources_for_user(current_user.id)
 
-# Handle deleting a source
-@app.route('/sources/<int:source_id>', methods=['DELETE'])
-@login_required
-def delete_source(source_id):
-    try:
-        # Delete source from database
-        success = db.delete_source(source_id)
-        
-        if success:
-            return jsonify({'success': True})
-        else:
-            return jsonify({'error': 'Failed to delete source'}), 400
+        return jsonify(data)
+
     except Exception as e:
-        print(f"Error deleting source: {e}")
-        return jsonify({'error': 'An error occurred while deleting source'}), 500
+        print(f"Error loading sources: {e}")
+        return jsonify({
+            "error": "Unable to load sources"
+        }), 500
+
+#user toggles a subscription to a source on or off
+@app.route('/sources/<int:source_id>/toggle', methods=['POST'])
+@login_required
+def toggle_source(source_id):
+    try:
+        success = db.toggle_user_source_subscription(
+            current_user.id,
+            source_id
+        )
+
+        if success:
+            return jsonify({"success": True})
+
+        return jsonify({
+            "error": "Unable to update subscription"
+        }), 400
+
+    except Exception as e:
+        print(f"Error toggling source: {e}")
+        return jsonify({
+            "error": "Server error"
+        }), 500
 
 # Handle saving text entries (from dashboard)
 @app.route('/save_text_entry', methods=['POST'])
