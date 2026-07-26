@@ -52,9 +52,9 @@ def get_user_profile(username):
     return db.retrieve_user_profile(username)
 
 
-def update_user_settings(username, email, first_name, last_name, theme, digest_frequency, notifications_enabled):
+def update_user_settings(username, email, first_name, last_name, theme, digest_hours, notifications_enabled):
     """Updates the user's stored settings"""
-    return db.update_user_settings(username, email, first_name, last_name, theme, digest_frequency, notifications_enabled)
+    return db.update_user_settings(username, email, first_name, last_name, theme, digest_hours, notifications_enabled)
 
 def get_user(username):
     """Loads a user from the database for Flask-Login"""
