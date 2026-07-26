@@ -75,3 +75,29 @@ def get_user_id(username):
 
     return None
 
+def get_user_name_by_id(user_id):
+    """Retrieves the username for a given user ID"""
+    profile = db.retrieve_user_profile_by_id(user_id)
+
+    if profile:
+        return profile.get('username')
+
+    return None
+
+def get_user_news(username):
+    """Fetches personalized news for a user based on their settings"""
+    profile = db.retrieve_user_profile(username)
+
+    if not profile:
+        return []
+
+    digest_hours = profile.get('digest_hours', 48)
+    notifications_enabled = profile.get('notifications_enabled', True)
+
+    if not notifications_enabled:
+        return []
+
+    # Fetch articles from the database based on user's settings
+    articles = db.get_articles_for_user(username, digest_hours)
+
+    return articles
