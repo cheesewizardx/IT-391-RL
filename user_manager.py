@@ -7,7 +7,7 @@ import bcrypt as crypto
 class user(UserMixin):
     def __init__(self, username, isLoggedIn=False):
         """Initializes a user object with a username"""
-        self.id = self.set_user_id(username)
+        self.id = db.retrieve_user_id(username)
         self.username = username
         self.isLoggedIn = isLoggedIn
 
@@ -86,6 +86,14 @@ def get_user_name_by_id(user_id):
 
     return None
 
+def get_user_by_id(user_id):
+    username = db.retrieve_user_name_by_id(user_id)
+
+    if username:
+        return user(username, True)
+
+    return None
+
 def get_user_news(username):
     """Fetches personalized news for a user based on their settings"""
     profile = db.retrieve_user_profile(username)
@@ -103,3 +111,5 @@ def get_user_news(username):
     articles = db.get_articles_for_user(username, digest_hours)
 
     return articles
+
+d
