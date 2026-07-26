@@ -79,7 +79,7 @@ def handle_register():
 # Login route
 @login_manager.user_loader
 def load_user(username):
-    return manager.get_user(username)
+    return manager.get_user_name(username)
 
 @app.route('/login', methods=['GET'])
 def login():
