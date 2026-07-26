@@ -31,6 +31,8 @@ from services.article_service import get_dashboard_articles
 
 
 # Main route - shows home page to non-logged-in users
+
+
 @app.route('/')
 def home():
     if current_user.is_authenticated:
@@ -75,6 +77,10 @@ def handle_register():
         return jsonify({'error': str(e)}), 400
 
 # Login route
+@login_manager.user_loader
+def load_user(username):
+    return manager.get_user(username)
+
 @app.route('/login', methods=['GET'])
 def login():
     if current_user.is_authenticated:
@@ -91,7 +97,7 @@ def handle_login():
     if not username or not password:
         return jsonify({'error': 'Username and password are required'}), 400
     try:
-        user = manager.authenticate_user(username, password)
+        user = manager.verify_user(username, password)
         if user:
             login_user(user, remember=False)
             return jsonify({'success': True})
