@@ -153,7 +153,7 @@ def update_settings():
         first_name = request.form.get('first_name')
         last_name = request.form.get('last_name')
         theme = request.form.get('theme')
-        digest_frequency = request.form.get('digest_frequency')
+        digest_hours = request.form.get('digest_hours')
         notifications_enabled = request.form.get('notifications_enabled') == 'on'
         
         # Update user settings
@@ -163,7 +163,7 @@ def update_settings():
             first_name,
             last_name,
             theme,
-            digest_frequency,
+            digest_hours,
             notifications_enabled
         )
         

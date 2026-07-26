@@ -41,7 +41,7 @@ def ensure_users_table(cursor):
             first_name TEXT,
             last_name TEXT,
             theme TEXT DEFAULT 'light',
-            digest_frequency TEXT DEFAULT 'daily',
+            digest_hours INTEGER DEFAULT 48,
             notifications_enabled BOOLEAN DEFAULT TRUE
         )
     """)
@@ -137,7 +137,7 @@ def retrieve_user_profile(username: str) -> dict:
         with db.cursor() as cursor:
             ensure_users_table(cursor)
             cursor.execute(
-                "SELECT username, email, first_name, last_name, theme, digest_frequency, notifications_enabled FROM users WHERE username = %s",
+                "SELECT username, email, first_name, last_name, theme, digest_hours, notifications_enabled FROM users WHERE username = %s",
                 [username]
             )
             row = cursor.fetchone()
@@ -148,7 +148,7 @@ def retrieve_user_profile(username: str) -> dict:
                     'first_name': row[2],
                     'last_name': row[3],
                     'theme': row[4] or 'light',
-                    'digest_frequency': row[5] or 'daily',
+                    'digest_hours': row[5] or 48,
                     'notifications_enabled': row[6] if row[6] is not None else True
                 }
             return None
@@ -160,7 +160,7 @@ def retrieve_user_profile(username: str) -> dict:
             db.close()
 
 
-def update_user_settings(username: str, email: str, first_name: str, last_name: str, theme: str, digest_frequency: str, notifications_enabled: bool) -> int:
+def update_user_settings(username: str, email: str, first_name: str, last_name: str, theme: str, digest_hours: int, notifications_enabled: bool) -> int:
     """Updates settings for an existing user"""
     db = create_connection()
 
@@ -177,11 +177,11 @@ def update_user_settings(username: str, email: str, first_name: str, last_name: 
                     first_name = %s,
                     last_name = %s,
                     theme = %s,
-                    digest_frequency = %s,
+                    digest_hours = %s,
                     notifications_enabled = %s
                 WHERE username = %s
                 """,
-                [email, first_name, last_name, theme, digest_frequency, notifications_enabled, username]
+                [email, first_name, last_name, theme, digest_hours, notifications_enabled, username]
             )
             if cursor.rowcount == 0:
                 db.rollback()
