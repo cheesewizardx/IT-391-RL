@@ -24,7 +24,7 @@ def create_user(username, password, email=None, first_name=None, last_name=None)
     return_status = db.insert_user(username, hashed_password, email, first_name, last_name)
 
     if return_status == 1:
-        return user(username, True)
+        return user(username, isLoggedIn=True)
     return None
 
 
@@ -44,7 +44,7 @@ def authenticate_user(username, password):
 def verify_user(username, password):
     """Verifies user credentials and returns user object if valid"""
     if authenticate_user(username, password):
-        return user(username, True)
+        return user(username, isLoggedIn=True)
     return None
 
 
@@ -62,7 +62,7 @@ def get_user_name(username):
     profile = db.retrieve_user_profile(username)
 
     if profile:
-        return user(username, True)
+        return user(username, isLoggedIn=True)
 
     return None
 
@@ -90,7 +90,7 @@ def get_user_by_id(user_id):
     username = db.retrieve_username_by_id(user_id)
 
     if username:
-        return user(username, user_id, True)
+        return user(username, user_id, isLoggedIn=True)
 
     return None
 
