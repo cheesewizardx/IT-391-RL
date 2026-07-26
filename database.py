@@ -420,7 +420,7 @@ def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
             db.close()
 
 
-def is_user_subscribed_to_source(username: str, source_id: int) -> bool:
+def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
     """Checks if a user is subscribed to a specific source"""
     db = create_connection()
     
@@ -433,7 +433,7 @@ def is_user_subscribed_to_source(username: str, source_id: int) -> bool:
             
             cursor.execute(
                 "SELECT 1 FROM user_sources WHERE user_id = %s AND source_id = %s",
-                [username, source_id]
+                [user_id, source_id]
             )
             
             result = cursor.fetchone()
@@ -651,6 +651,63 @@ def retrieve_user_id (username: str) -> int:
             result = cursor.fetchone()
             if result:
                 return result[0]
+            return None
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        return None
+    finally:
+        if db:
+            db.close()
+
+
+def retrieve_username_by_id(user_id):
+    db = create_connection()
+
+    if not db:
+        return None
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                "SELECT username FROM users WHERE id = %s",
+                [user_id]
+            )
+
+            row = cursor.fetchone()
+
+            if row:
+                return row[0]
+
+            return None
+
+    finally:
+        db.close()
+
+def retrieve_user_profile_by_id(user_id):
+    """Retrieves the user profile and settings from the database by user ID"""
+    db = create_connection()
+
+    if not db:
+        return None
+
+    try:
+        with db.cursor() as cursor:
+            ensure_users_table(cursor)
+            cursor.execute(
+                "SELECT username, email, first_name, last_name, theme, digest_hours, notifications_enabled FROM users WHERE id = %s",
+                [user_id]
+            )
+            row = cursor.fetchone()
+            if row:
+                return {
+                    'username': row[0],
+                    'email': row[1],
+                    'first_name': row[2],
+                    'last_name': row[3],
+                    'theme': row[4] or 'light',
+                    'digest_hours': row[5] or 48,
+                    'notifications_enabled': row[6] if row[6] is not None else True
+                }
             return None
     except Exception as e:
         print(f"The error '{e}' occurred")
