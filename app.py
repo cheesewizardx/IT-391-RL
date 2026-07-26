@@ -113,20 +113,6 @@ def dashboard():
         )
 
 
-        # Format articles for template
-        formatted_articles = []
-        for article in articles:
-            formatted_articles.append({
-                'id': article[0],
-                'source_id': article[1],
-                'title': article[2],
-                'link': article[3],
-                'summary': article[4],
-                'published_at': article[5],
-                'created_at': article[6],
-                'source': article[7]  # source name from JOIN
-            })
-
         return render_template('index.html',
                              news=formatted_articles,
                              username=current_user.username,

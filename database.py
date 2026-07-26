@@ -525,3 +525,6 @@ def update_article_summary(article_id, summary):
     except Exception as e:
         print(f"Error updating article summary: {e}")
         return False
+
+def get_db_connection():
+    return create_connection()

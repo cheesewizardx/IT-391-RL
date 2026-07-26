@@ -4,7 +4,7 @@ import database as db
 from services.rss_service import store_articles
 
 
-def get_dashboard_articles(limit=20):
+def get_dashboard_articles(user_id=None, limit=20):
     """
     Returns articles formatted for the dashboard template.
     """
