@@ -111,26 +111,28 @@ def handle_login():
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    # Get user's personalized news from stored articles in the database
+    articles = []
+    error_message = None
+
     try:
-        # Get all articles from database for display
         articles = article_service.get_dashboard_articles(
-           user_id=current_user.id
+            user_id=current_user.id
         )
 
+        if not articles:
+            error_message = "No personalized articles available yet."
 
-        return render_template('index.html',
-                             news=formatted_articles,
-                             username=current_user.username,
-                             text_entries=[])
     except Exception as e:
-        print(f"Error in dashboard: {e}")
-        # Fallback to RSS feed if database fails
-        user_news = get_user_news(current_user.username)
-        return render_template('index.html',
-                             news=user_news,
-                             username=current_user.username,
-                             text_entries=[])
+        print(f"Error loading dashboard articles: {e}")
+        error_message = "Unable to load your personalized news right now."
+
+    return render_template(
+        'dashboard.html',
+        news=articles,
+        username=current_user.username,
+        error_message=error_message,
+        text_entries=[]
+    )
 
 # Settings route - only accessible to logged-in users
 @app.route('/settings')
