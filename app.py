@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = "SuperSecretKey" # TODO: probably should be changed
+app.secret_key = "SuperSecretKeyv15" # TODO: probably should be changed
 # Login manager settings and initialization
 login_manager = flask_login.LoginManager()
 login_manager.init_app(app)
@@ -79,6 +79,7 @@ def handle_register():
 # Login route
 @login_manager.user_loader
 def load_user(user_id):
+    print(f"DEBUG Flask Login loading user_id={user_id} type={type(user_id)}")
     return manager.get_user_by_id(int(user_id))
 
 @app.route('/login', methods=['GET'])
