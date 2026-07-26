@@ -715,3 +715,53 @@ def retrieve_user_profile_by_id(user_id):
     finally:
         if db:
             db.close()
+
+def get_articles_for_user (user_id, limit=20):
+    """Fetches articles for a user based on their subscribed sources"""
+    db = create_connection()
+
+    if not db:
+        return []
+
+    try:
+        with db.cursor() as cursor:
+            # Get the user's subscribed source IDs
+            cursor.execute("""
+                SELECT source_id FROM user_sources WHERE user_id = %s
+            """, [user_id])
+            source_ids = [row[0] for row in cursor.fetchall()]
+
+            if not source_ids:
+                return []  # User has no subscriptions
+
+            # Fetch articles from the subscribed sources
+            cursor.execute(f"""
+                SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
+                FROM articles a
+                JOIN sources s ON a.source_id = s.id
+                WHERE a.source_id IN %s
+                ORDER BY a.published_at DESC
+                LIMIT %s
+            """, (tuple(source_ids), limit))
+
+            articles = [
+                {
+                    'id': row[0],
+                    'source_id': row[1],
+                    'title': row[2],
+                    'link': row[3],
+                    'summary': row[4],
+                    'published_at': row[5],
+                    'source_name': row[6]
+                }
+                for row in cursor.fetchall()
+            ]
+
+            return articles
+
+    except Exception as e:
+        print(f"Error fetching articles for user: {e}")
+        return []
+    finally:
+        if db:
+            db.close()
