@@ -765,3 +765,17 @@ def get_articles_for_user (user_id, limit=20):
     finally:
         if db:
             db.close()
+
+def remove_all_articles():
+    """Removes all articles in the database, should be called before a refresh"""
+    db = create_connection()
+    
+    if not db:
+        return None
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute("DELETE FROM articles")
+            return None
+    finally:
+        db.close()

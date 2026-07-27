@@ -2,6 +2,7 @@
 
 import database as db
 from services.rss_service import store_articles
+from datetime import datetime, timedelta
 
 
 def get_dashboard_articles(user_id=None, limit=20):
@@ -10,6 +11,13 @@ def get_dashboard_articles(user_id=None, limit=20):
     """
 
     articles = db.get_all_articles(limit=limit)
+
+    # Check articles are in date
+    if (is_article_outdated(articles[0][6])):
+        db.remove_all_articles()
+        refresh_articles()
+        articles = db.get_all_articles(limit=limit)
+
 
     formatted = []
 
@@ -43,3 +51,15 @@ def get_article(link):
     """
 
     return db.get_article_by_link(link)
+
+def is_article_outdated(date: datetime) -> bool:
+    """Checks if an article is outdated based on the time created, true if outdated, false if not"""
+
+    # Get current time
+    current_date = datetime.datetime.now()
+
+    # Get differential
+    diff = abs(date - current_date)
+
+    return diff >= timedelta(hours=1)
+
