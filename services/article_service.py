@@ -1,7 +1,7 @@
 # services/article_service.py
 
 import database as db
-from services.rss_service import store_articles
+from services.rss_service import store_articles_for_source
 
 
 def get_dashboard_articles(user_id=None, limit=20):
@@ -55,12 +55,8 @@ def refresh_stale_user_sources(user_id):
 
 
 def refresh_articles():
-    """
-    Fetch new RSS articles and store them.
-    Returns the number of new articles inserted.
-    """
-
-    return store_articles()
+    #probably removable
+    return store_articles_for_source()
 
 
 def get_article(link):
