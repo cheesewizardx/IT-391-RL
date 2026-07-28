@@ -748,14 +748,14 @@ def get_articles_for_user (user_id, limit=20):
                 return []  # User has no subscriptions
 
             # Fetch articles from the subscribed sources
-            cursor.execute(f"""
+            cursor.execute("""
                 SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
                 FROM articles a
                 JOIN sources s ON a.source_id = s.id
-                WHERE a.source_id IN %s
+                WHERE a.source_id = ANY(%S)
                 ORDER BY a.published_at DESC
                 LIMIT %s
-            """, (tuple(source_ids), limit))
+            """, (source_ids, limit))
 
             articles = [
                 {
