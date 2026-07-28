@@ -71,15 +71,17 @@ def store_articles_for_source(source):
         if not article_id:
             continue
 
+        """        
         summary = ai_service.summarize_url(
             article["link"]
         )
-
+        """
+        summary = "Loading..."
         db.update_article_summary(
             article_id,
             summary
         )
-
+        
         inserted += 1
 
     return inserted
