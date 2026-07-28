@@ -85,3 +85,19 @@ def store_articles_for_source(source):
         inserted += 1
 
     return inserted
+
+def summarize_pending_articles():
+
+    articles = db.get_articles_needing_summary()
+
+    for article in articles:
+        try:
+            summary = ai_service.summarize_url(article["link"])
+
+            db.update_article_summary(
+                article["id"],
+                summary
+            )
+
+        except Exception as e:
+            print(f"Summary failed: {e}")
