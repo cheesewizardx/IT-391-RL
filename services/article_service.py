@@ -51,3 +51,4 @@ def get_article(link):
     """
 
     return db.get_article_by_link(link)
+

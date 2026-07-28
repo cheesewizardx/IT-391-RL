@@ -8,6 +8,7 @@ import os
 from dotenv import load_dotenv
 import database as db
 from services import article_service
+from services import rss_service
 import user_manager as manager
 import requests
 from bs4 import BeautifulSoup
@@ -25,8 +26,8 @@ app.permanent_session_lifetime = timedelta(minutes=30)
 
 # Import services
 from services.ai_service import ai_service
-from services.rss_service import store_articles_for_source
-from services.article_service import get_dashboard_articles
+from services.rss_service import store_articles_for_source, summarize_pending_articles
+from services.article_service import get_dashboard_articles 
 
 
 
@@ -247,6 +248,14 @@ def save_text_entry():
 def logout():
     logout_user()
     return redirect(url_for('home'))
+
+#hidden flask ai summary route
+@app.route('/tasks/summarize', methods=['POST'])
+def summarize_task():
+    count = rss_service.summarize_pending_articles()
+    return jsonify({
+        "summarized": count
+    })
 
 if __name__ == '__main__':
     app.run(debug=True)

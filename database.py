@@ -855,3 +855,44 @@ def update_source_last_scraped(source_id):
 
     finally:
         db.close()
+
+def get_articles_needing_summary():
+    """
+    Returns articles that have no summary yet.
+    """
+
+    db = create_connection()
+
+    if not db:
+        return []
+
+    try:
+        with db.cursor() as cursor:
+
+            cursor.execute("""
+                SELECT *
+                FROM articles
+                WHERE summary IS NULL OR  char_length(summary) < 12
+                LIMIT 5;
+            """)
+
+            rows = cursor.fetchall()
+
+            return [
+                {
+                    "id": row[0],
+                    "source_id": row[1],
+                    "title": row[2],
+                    "link": row[3],
+                    "summary": row[4],
+                    "published_at": row[5]
+                }
+                for row in rows
+            ]
+
+    except Exception as e:
+        print(f"Error getting articles needing summary: {e}")
+        return []
+
+    finally:
+        db.close()
