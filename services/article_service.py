@@ -8,26 +8,12 @@ def get_dashboard_articles(user_id=None, limit=20):
     """
     Returns articles formatted for the dashboard template.
     """
+
     if user_id:
         refresh_stale_user_sources(user_id)
+        return db.get_articles_for_user(user_id, limit)
 
-    articles = db.get_articles_for_user(user_id, limit=limit)
-
-    formatted = []
-
-    for article in articles:
-        formatted.append({
-            "id": article[0],
-            "source_id": article[1],
-            "title": article[2],
-            "link": article[3],
-            "summary": article[4],
-            "published_at": article[5],
-            "created_at": article[6],
-            "source": article[7]
-        })
-
-    return formatted
+    return db.get_all_articles(limit=limit)
 
 
 def refresh_stale_user_sources(user_id):

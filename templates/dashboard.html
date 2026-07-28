@@ -161,7 +161,7 @@
 {% if news %}
   {% for item in news %}
   <div class="news-item">
-    <span class="muted news-source">{{ item.source }}</span>
+    <span class="muted news-source">{{ item.source_name }}</span>
     <h3 class="news-title">{{ item.title }}</h3>
     <p class="news-summary">{{ item.summary }}</p>
     <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
