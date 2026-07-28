@@ -25,7 +25,7 @@ app.permanent_session_lifetime = timedelta(minutes=30)
 
 # Import services
 from services.ai_service import ai_service
-from services.rss_service import store_articles, fetch_all_sources
+from services.rss_service import store_articles_for_source
 from services.article_service import get_dashboard_articles
 
 
