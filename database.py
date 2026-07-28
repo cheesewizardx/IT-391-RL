@@ -446,18 +446,31 @@ def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
             db.close()
 
 def insert_article(source_id, title, link, summary, published_at):
-    """Insert a new article into the articles table"""
+    """Insert a new article into the articles table.
+    Returns article ID if inserted, None if duplicate.
+    """
+
     try:
         with get_db_connection() as conn:
             cur = conn.cursor()
+
             cur.execute("""
-                INSERT INTO articles (source_id, title, link, summary, published_at)
+                INSERT INTO articles 
+                    (source_id, title, link, summary, published_at)
                 VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (link) DO NOTHING
                 RETURNING id
             """, (source_id, title, link, summary, published_at))
-            article_id = cur.fetchone()[0]
+
+            result = cur.fetchone()
+
             conn.commit()
-            return article_id
+
+            if result:
+                return result[0]
+
+            return None
+
     except Exception as e:
         print(f"Error inserting article: {e}")
         return None
@@ -765,3 +778,80 @@ def get_articles_for_user (user_id, limit=20):
     finally:
         if db:
             db.close()
+
+
+def get_stale_sources_for_user(user_id, stale_minutes=60):
+    """
+    Returns RSS sources subscribed to by a user that need refreshing.
+    """
+
+    db = create_connection()
+
+    if not db:
+        return []
+
+    try:
+        with db.cursor() as cursor:
+
+            cursor.execute("""
+                SELECT 
+                    s.id,
+                    s.name,
+                    s.url,
+                    s.last_scraped
+                FROM sources s
+                JOIN user_sources us
+                    ON s.id = us.source_id
+                WHERE us.user_id = %s
+                AND (
+                    s.last_scraped IS NULL
+                    OR s.last_scraped < CURRENT_TIMESTAMP - (%s * INTERVAL '1 minute')
+                )
+            """, (user_id, stale_minutes))
+
+            rows = cursor.fetchall()
+
+            return [
+                {
+                    "id": row[0],
+                    "name": row[1],
+                    "url": row[2],
+                    "last_scraped": row[3]
+                }
+                for row in rows
+            ]
+
+    except Exception as e:
+        print(f"Error getting stale sources: {e}")
+        return []
+
+    finally:
+        db.close()
+
+def update_source_last_scraped(source_id):
+    """
+    Updates the last scraped timestamp for a source.
+    """
+
+    db = create_connection()
+
+    if not db:
+        return False
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute("""
+                UPDATE sources
+                SET last_scraped = CURRENT_TIMESTAMP
+                WHERE id = %s
+            """, (source_id,))
+
+            db.commit()
+            return cursor.rowcount > 0
+
+    except Exception as e:
+        print(f"Error updating scrape timestamp: {e}")
+        return False
+
+    finally:
+        db.close()

@@ -27,7 +27,7 @@ def fetch_source(source):
 
     articles = []
 
-    for item in soup.find_all("item")[:5]:
+    for item in soup.find_all("item")[:20]:
 
         title = item.find("title")
         link = item.find("link")
@@ -49,41 +49,35 @@ def fetch_source(source):
     return articles
 
 
-def fetch_all_sources():
-
-    sources = db.get_all_sources()
-
-    all_articles = []
-
-    for source in sources:
-
-        try:
-            all_articles.extend(fetch_source(source))
-        except Exception as e:
-            print(f"Failed to fetch {source['name']}: {e}")
-
-    return all_articles
 
 
-def store_articles():
 
-    articles = fetch_all_sources()
+def store_articles_for_source(source):
+
+    articles = fetch_source(source)
 
     inserted = 0
 
     for article in articles:
 
-        if db.get_article_by_link(article["link"]):
-            continue
-
-        summary = ai_service.summarize_url(article["link"])
-
-        db.insert_article(
+        article_id = db.insert_article(
             article["source_id"],
             article["title"],
             article["link"],
-            summary,
+            None,
             article["published_at"]
+        )
+
+        if not article_id:
+            continue
+
+        summary = ai_service.summarize_url(
+            article["link"]
+        )
+
+        db.update_article_summary(
+            article_id,
+            summary
         )
 
         inserted += 1
