@@ -1,0 +1,22 @@
+-- Insert sample news sources into the sources table
+INSERT INTO sources (name, url, category, description) VALUES
+('BBC News', 'https://www.bbc.com/news/rss.xml', 'News', 'British Broadcasting Corporation news coverage'),
+('CNN', 'http://rss.cnn.com/rss/edition.rss', 'News', 'Cable News Network - International news'),
+('The New York Times', 'https://www.nytimes.com/services/xml/rss/nyt/HomePage.xml', 'News', 'American newspaper covering national and international news'),
+('Reuters', 'https://www.reuters.com/arc/outbound-rss?service=latest', 'News', 'International news agency'),
+('The Guardian', 'https://www.theguardian.com/uk-news/rss', 'News', 'British daily newspaper'),
+('NPR', 'https://www.npr.org/rss/rss.php?id=1001', 'News', 'National Public Radio news coverage'),
+('Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'News', 'International news network'),
+('Fox News', 'http://feeds.foxnews.com/foxnews/latest', 'News', 'American conservative news channel'),
+('The Washington Post', 'https://www.washingtonpost.com/wp-feeds/national/index.xml', 'News', 'American newspaper covering politics and national affairs'),
+('Associated Press', 'https://apnews.com/apf-top-news.rss', 'News', 'International news agency'),
+('ABC News', 'https://abcnews.go.com/abcnews/topstories', 'News', 'American broadcast network news'),
+('CBS News', 'https://www.cbsnews.com/latest/rss/main', 'News', 'American broadcast network news'),
+('BBC World News', 'https://www.bbc.com/news/world/rss.xml', 'World News', 'International world news coverage'),
+('TechCrunch', 'https://techcrunch.com/feed/', 'Technology', 'Technology news and analysis'),
+('The Verge', 'https://www.theverge.com/rss/index.xml', 'Technology', 'Technology news and reviews'),
+('Wired', 'https://www.wired.com/feed/rss', 'Technology', 'Technology and culture news'),
+('ESPN', 'http://espn.go.com/espn/rss/news', 'Sports', 'Sports news coverage'),
+('The Wall Street Journal', 'https://www.wsj.com/xml/rss/2.0/home_page.xml', 'Business', 'Financial and business news'),
+('Financial Times', 'https://www.ft.com/home/rss', 'Business', 'International financial news'),
+('National Geographic', 'https://www.nationalgeographic.com/news/feed/', 'Science', 'Science and nature news');

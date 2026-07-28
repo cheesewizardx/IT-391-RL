@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Sources - News Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('dashboard') }}">News Dashboard</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="{{ url_for('dashboard') }}">Home</a>
+                <a class="nav-link" href="{{ url_for('sources') }}">Sources</a>
+                <a class="nav-link" href="{{ url_for('settings') }}">Settings</a>
+                <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h2>Manage News Sources</h2>
+        
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h4>Add New Source</h4>
+                <form id="addSourceForm">
+                    <div class="mb-3">
+                        <label for="sourceName" class="form-label">Source Name</label>
+                        <input type="text" class="form-control" id="sourceName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="sourceUrl" class="form-label">RSS URL</label>
+                        <input type="url" class="form-control" id="sourceUrl">
+                    </div>
+                    <div class="mb-3">
+                        <label for="sourceCategory" class="form-label">Category</label>
+                        <input type="text" class="form-control" id="sourceCategory">
+                    </div>
+                    <div class="mb-3">
+                        <label for="sourceDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="sourceDescription" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Source</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+                <h4>All News Sources</h4>
+                <div id="sourcesList" class="row">
+                    <!-- Sources will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Store user subscriptions in memory
+        let userSubscriptions = [];
+
+        // Load sources when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSources();
+        });
+
+        // Add source form submission
+        document.getElementById('addSourceForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('sourceName').value;
+            const url = document.getElementById('sourceUrl').value;
+            const category = document.getElementById('sourceCategory').value;
+            const description = document.getElementById('sourceDescription').value;
+            
+            fetch('/sources/add', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    name: name,
+                    url: url,
+                    category: category,
+                    description: description
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Source added successfully!');
+                    document.getElementById('addSourceForm').reset();
+                    loadSources(); // Reload the sources list
+                } else {
+                    alert('Error adding source: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while adding the source');
+            });
+        });
+
+        // Load all sources and user subscriptions
+        function loadSources() {
+            // First, get user's current subscriptions
+            fetch('/sources/subscriptions')
+            .then(response => response.json())
+            .then(subData => {
+                userSubscriptions = subData.subscriptions || [];
+                
+                // Then, get all sources
+                return fetch('/sources/list');
+            })
+            .then(response => response.json())
+            .then(data => {
+                const sourcesList = document.getElementById('sourcesList');
+                sourcesList.innerHTML = '';
+                
+                if (data.length === 0) {
+                    sourcesList.innerHTML = '<p>No sources available.</p>';
+                    return;
+                }
+                
+                data.forEach(source => {
+                    const isSubscribed = userSubscriptions.includes(source.id);
+                    const sourceCard = document.createElement('div');
+                    sourceCard.className = 'col-md-4 mb-3';
+                    sourceCard.innerHTML = `
+                        <div class="card">
+                            <div class="card-body">
+                                <h5 class="card-title">${source.name}</h5>
+                                <p class="card-text">
+                                    <strong>Category:</strong> ${source.category || 'N/A'}<br>
+                                    <strong>Description:</strong> ${source.description || 'No description'}<br>
+                                    ${source.url ? `<strong>URL:</strong> <a href="${source.url}" target="_blank">${source.url}</a><br>` : ''}
+                                </p>
+                                <button class="btn btn-${isSubscribed ? 'danger' : 'primary'} subscribe-btn" data-source-id="${source.id}">
+                                    ${isSubscribed ? 'Unsubscribe' : 'Subscribe'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    sourcesList.appendChild(sourceCard);
+                });
+                
+                // Add event listeners to subscribe buttons after they're created
+                document.querySelectorAll('.subscribe-btn').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const sourceId = this.getAttribute('data-source-id');
+                        const isSubscribed = this.textContent.trim() === 'Unsubscribe';
+                        
+                        if (isSubscribed) {
+                            unsubscribe(sourceId);
+                        } else {
+                            subscribe(sourceId);
+                        }
+                    });
+                });
+            })
+            .catch(error => {
+                console.error('Error loading sources:', error);
+                document.getElementById('sourcesList').innerHTML = '<p>Error loading sources.</p>';
+            });
+        }
+
+        // Subscribe to a source
+        function subscribe(sourceId) {
+            fetch('/sources/subscribe', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    source_id: sourceId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Successfully subscribed to source!');
+                    // Update the subscription list in memory
+                    if (!userSubscriptions.includes(sourceId)) {
+                        userSubscriptions.push(sourceId);
+                    }
+                    loadSources(); // Reload the sources list to update UI
+                } else {
+                    alert('Error subscribing to source: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while subscribing');
+            });
+        }
+
+        // Unsubscribe from a source
+        function unsubscribe(sourceId) {
+            fetch('/sources/unsubscribe', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    source_id: sourceId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Successfully unsubscribed from source!');
+                    // Update the subscription list in memory
+                    userSubscriptions = userSubscriptions.filter(id => id !== sourceId);
+                    loadSources(); // Reload the sources list to update UI
+                } else {
+                    alert('Error unsubscribing from source: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while unsubscribing');
+            });
+        }
+    </script>
+</body>
+</html>

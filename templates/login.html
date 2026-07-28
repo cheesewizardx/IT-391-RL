@@ -131,7 +131,7 @@
             const errorMessage = document.getElementById('errorMessage');
 
             try {
-                const response = await fetch('/login/submit', {
+                const response = await fetch('/login', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -145,7 +145,7 @@
       const data = await response.json();
 
                 if (response.ok) {
-        window.location.href = data.redirect;
+        window.location.href = "/dashboard";
                 } else {
                     errorMessage.style.display = 'block';
       }
