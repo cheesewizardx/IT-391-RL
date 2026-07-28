@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS sources (
     url TEXT,
     category VARCHAR(100),
     description TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_scraped TIMESTAMP
 );
 
 -- Create the user_sources junction table for many-to-many relationship

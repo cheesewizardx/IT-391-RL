@@ -8,8 +8,10 @@ def get_dashboard_articles(user_id=None, limit=20):
     """
     Returns articles formatted for the dashboard template.
     """
+    if user_id:
+        refresh_stale_user_sources(user_id)
 
-    articles = db.get_all_articles(limit=limit)
+    articles = db.get_articles_for_user(user_id, limit=limit)
 
     formatted = []
 
@@ -26,6 +28,30 @@ def get_dashboard_articles(user_id=None, limit=20):
         })
 
     return formatted
+
+
+def refresh_stale_user_sources(user_id):
+    """
+    Refresh RSS sources for a specific user if they are stale.
+    """
+
+    stale_sources = db.get_stale_sources_for_user(user_id)
+
+    for source in stale_sources:
+
+        try:
+            print(f"Refreshing {source['name']}")
+
+            store_articles_for_source(source)
+
+            db.update_source_last_scraped(
+                source["id"]
+            )
+
+        except Exception as e:
+            print(
+                f"Failed refreshing {source['name']}: {e}"
+            )
 
 
 def refresh_articles():
