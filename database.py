@@ -752,7 +752,7 @@ def get_articles_for_user (user_id, limit=20):
                 SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
                 FROM articles a
                 JOIN sources s ON a.source_id = s.id
-                WHERE a.source_id = ANY(%S)
+                WHERE a.source_id = ANY(%s)
                 ORDER BY a.published_at DESC
                 LIMIT %s
             """, (source_ids, limit))
