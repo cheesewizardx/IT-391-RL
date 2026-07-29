@@ -58,7 +58,7 @@ RSS_URLS = [
     "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
 ]
 
-def fetch_headlines(time_range="all", sort_order="default", keyword=""):
+def fetch_headlines(time_range="all", sort_order="default", keyword="", source_name="all"):
     headers = {
         "User-Agent": "TinyLocalNewsApp/1.0"
     }
@@ -90,8 +90,9 @@ def fetch_headlines(time_range="all", sort_order="default", keyword=""):
                 "published_at": published_at.isoformat() if published_at else None
             })
 
-    # Remove articles outside the selected time range before doing slower work.
+    # Remove articles outside the selected time range or source before slower work.
     filtered_items = filters.filter_by_time(all_items, time_range)
+    filtered_items = filters.filter_by_source(filtered_items, source_name)
 
     # The RSS feed order stays unchanged unless the URL asks for date sorting.
     if sort_order == "newest":
@@ -195,13 +196,21 @@ def logout():
 def home():
     return render_template("index.html")
 
+@app.route("/api/news/sources")
+def api_news_sources():
+    """Returns source names for the future filter dropdown."""
+    return jsonify({"sources": ["all", *get_available_source_names()]})
+
+
 @app.route("/api/news")
 def api_news():
-    # Read options from URLs like url/api/news?time=48h&sort=newest&keyword=japan.
+    # Read options from URLs like:
+    # /api/news?time=48h&sort=newest&keyword=japan&source=BBC
     # Missing options use the defaults so older callers still work.
     time_range = request.args.get("time", "all")
     sort_order = request.args.get("sort", "default")
     keyword = request.args.get("keyword", "")
+    source_name = request.args.get("source", "all").strip() or "all"
 
     # this should not happen when using the UI, only when manually typing URL
     # Return a useful 400 response instead of silently accepting a typo.
@@ -212,8 +221,19 @@ def api_news():
     if sort_order not in filters.SUPPORTED_SORT_ORDERS:
         return jsonify({"error": filters.INVALID_SORT_MESSAGE}), 400
 
+    available_sources = get_available_source_names()
+    source_is_available = any(
+        source_name.casefold() == available_source.casefold()
+        for available_source in available_sources
+    )
+    if source_name.casefold() != "all" and not source_is_available:
+        return jsonify({
+            "error": "Invalid source",
+            "available_sources": ["all", *available_sources]
+        }), 400
+
     # Fetch, filter, sort, search, and return the final article list as JSON.
-    return jsonify(fetch_headlines(time_range, sort_order, keyword))
+    return jsonify(fetch_headlines(time_range, sort_order, keyword, source_name))
 
 @app.route("/api/text", methods=["POST"])
 def api_text():
