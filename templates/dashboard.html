@@ -5,12 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tiny Local News App - Dashboard</title>
   <style>
+    :root {
+      --red: #cc0000;
+      --dark-red: #a80000;
+      --light-red: #fbeaea;
+      --black: #151515;
+      --dark-gray: #333333;
+      --gray: #666666;
+      --light-gray: #f4f4f4;
+      --border-gray: #e3e3e3;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       font-family: Arial, sans-serif;
       max-width: 1200px;
       margin: 40px auto;
       padding: 0 16px;
       line-height: 1.5;
+      color: var(--dark-gray);
+      background-color: var(--light-gray);
     }
     button {
       padding: 10px 14px;
@@ -37,8 +55,12 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 30px;
-      padding-bottom: 15px;
-      border-bottom: 1px solid #eee;
+      padding: 20px 24px;
+      background: var(--white);
+      border-top: 6px solid var(--red);
+      border-bottom: 1px solid var(--border-gray);
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
     }
     .user-info {
       display: flex;
@@ -58,8 +80,11 @@
     }
     .news-item {
       margin-bottom: 15px;
-      padding-bottom: 15px;
-      border-bottom: 1px solid #eee;
+      padding: 18px;
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
     .news-title {
       color: #2c3e50;
@@ -72,10 +97,20 @@
     .news-link:hover {
       text-decoration: underline;
     }
+    .news-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
     .news-source {
+      color: var(--red);
       font-size: 0.85em;
       font-weight: bold;
       text-transform: uppercase;
+    }
+    .news-date {
+      font-size: 0.85em;
     }
     .news-summary {
       margin: 8px 0;
@@ -110,7 +145,7 @@
       resize: vertical;
     }
     .submit-button {
-      background-color: #3498db;
+      background-color: var(--red);
       color: white;
       border: none;
       padding: 10px 20px;
@@ -118,7 +153,138 @@
       cursor: pointer;
     }
     .submit-button:hover {
-      background-color: #2980b9;
+      background-color: var(--dark-red);
+    }
+
+    .filter-panel {
+      margin-bottom: 30px;
+      padding: 22px;
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-top: 5px solid var(--red);
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    }
+    .filter-panel h2 {
+      margin: 0 0 16px;
+      color: var(--black);
+    }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(150px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .filter-field label,
+    .filter-label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--dark-gray);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .filter-field input,
+    .filter-field select,
+    .source-picker summary {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 12px;
+      color: var(--dark-gray);
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-radius: 7px;
+      font: inherit;
+    }
+    .filter-field input:focus,
+    .filter-field select:focus,
+    .source-picker[open] summary {
+      outline: none;
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px var(--light-red);
+    }
+    .source-picker {
+      position: relative;
+    }
+    .source-picker summary {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      list-style: none;
+    }
+    .source-picker summary::-webkit-details-marker {
+      display: none;
+    }
+    .source-options {
+      position: absolute;
+      z-index: 20;
+      width: 100%;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-top: 6px;
+      padding: 8px;
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+    }
+    .source-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .source-option:hover {
+      background: var(--light-red);
+    }
+    .filter-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .filter-actions button,
+    .clear-filter-button {
+      min-height: 42px;
+      margin: 0;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 7px;
+      font-weight: 700;
+    }
+    .clear-filter-button {
+      display: inline-flex;
+      align-items: center;
+      color: var(--dark-gray);
+      background: var(--light-gray);
+      text-decoration: none;
+    }
+    .clear-filter-button:hover {
+      color: var(--red);
+      background: var(--light-red);
+      text-decoration: none;
+    }
+    @media (max-width: 900px) {
+      .filter-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .header {
+        align-items: flex-start;
+        gap: 16px;
+      }
+    }
+    @media (max-width: 600px) {
+      .filter-grid {
+        grid-template-columns: 1fr;
+      }
+      .header,
+      .user-info,
+      .news-meta {
+        flex-direction: column;
+      }
+      .news-meta {
+        align-items: flex-start;
+      }
     }
 
     .error-message {
@@ -150,6 +316,55 @@
     </form>
   </div>
 
+  <section class="filter-panel" aria-labelledby="filter-heading">
+    <h2 id="filter-heading">Filter Your News</h2>
+    <form id="articleFilterForm">
+      <div class="filter-grid">
+        <div class="filter-field">
+          <label for="keywordFilter">Search articles</label>
+          <input
+            type="search"
+            id="keywordFilter"
+            value="{{ selected_keyword }}"
+            placeholder="Search titles and summaries">
+        </div>
+
+        <div class="filter-field">
+          <label for="timeFilter">Published</label>
+          <select id="timeFilter">
+            <option value="all" {% if selected_time_range == 'all' %}selected{% endif %}>Any time</option>
+            <option value="48h" {% if selected_time_range == '48h' %}selected{% endif %}>Past 48 hours</option>
+            <option value="7d" {% if selected_time_range == '7d' %}selected{% endif %}>Past week</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <span class="filter-label">Sources</span>
+          <details class="source-picker" id="sourcePicker">
+            <summary id="sourcePickerLabel">All subscribed sources</summary>
+            <div class="source-options" id="sourceOptions">
+              <span class="muted">Loading sources...</span>
+            </div>
+          </details>
+        </div>
+
+        <div class="filter-field">
+          <label for="sortFilter">Sort by</label>
+          <select id="sortFilter">
+            <option value="default" {% if selected_sort_order == 'default' %}selected{% endif %}>Default</option>
+            <option value="newest" {% if selected_sort_order == 'newest' %}selected{% endif %}>Newest first</option>
+            <option value="oldest" {% if selected_sort_order == 'oldest' %}selected{% endif %}>Oldest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="submit-button">Apply Filters</button>
+        <a href="{{ url_for('dashboard') }}" class="clear-filter-button">Clear Filters</a>
+      </div>
+    </form>
+  </section>
+
 <h2>Personalized News Feed</h2>
 
 {% if error_message %}
@@ -161,7 +376,13 @@
 {% if news %}
   {% for item in news %}
   <div class="news-item">
-    <span class="muted news-source">{{ item.source_name }}</span>
+    <div class="news-meta">
+      <span class="news-source">{{ item.source_name }}</span>
+      <span
+        class="muted news-date"
+        data-published-at="{{ item.published_at if item.published_at else '' }}">
+      </span>
+    </div>
     <h3 class="news-title">{{ item.title }}</h3>
     <p class="news-summary">{{ item.summary }}</p>
     <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
@@ -184,6 +405,126 @@
   {% endfor %}
 
   <script>
+    const selectedSourceIds = new Set(
+      {{ selected_source_ids | tojson }}.map(String)
+    );
+
+    function updateSourcePickerLabel() {
+      const checkedSources = document.querySelectorAll(
+        '#sourceOptions input[type="checkbox"]:checked'
+      );
+      const label = document.getElementById('sourcePickerLabel');
+
+      if (!checkedSources.length) {
+        label.textContent = 'All subscribed sources';
+      } else if (checkedSources.length === 1) {
+        label.textContent = checkedSources[0].dataset.sourceName;
+      } else {
+        label.textContent = `${checkedSources.length} sources selected`;
+      }
+    }
+
+    async function loadFilterSources() {
+      const container = document.getElementById('sourceOptions');
+
+      try {
+        const response = await fetch('/sources');
+        if (!response.ok) {
+          throw new Error('Unable to load sources');
+        }
+
+        const data = await response.json();
+        const sources = data.subscribed || [];
+        container.innerHTML = '';
+
+        if (!sources.length) {
+          container.innerHTML = '<span class="muted">Subscribe to sources in Settings.</span>';
+          document.getElementById('sourcePickerLabel').textContent = 'No subscribed sources';
+          return;
+        }
+
+        sources.forEach(source => {
+          const option = document.createElement('label');
+          option.className = 'source-option';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.value = String(source.id);
+          checkbox.dataset.sourceName = source.name;
+          checkbox.checked = selectedSourceIds.has(String(source.id));
+          checkbox.addEventListener('change', updateSourcePickerLabel);
+
+          const name = document.createElement('span');
+          name.textContent = source.name;
+
+          option.append(checkbox, name);
+          container.appendChild(option);
+        });
+
+        updateSourcePickerLabel();
+      } catch (error) {
+        console.error(error);
+        container.innerHTML = '<span class="muted">Unable to load sources.</span>';
+      }
+    }
+
+    document.getElementById('articleFilterForm').addEventListener('submit', event => {
+      event.preventDefault();
+
+      const params = new URLSearchParams();
+      const keyword = document.getElementById('keywordFilter').value.trim();
+      const timeRange = document.getElementById('timeFilter').value;
+      const sortOrder = document.getElementById('sortFilter').value;
+      const sourceIds = Array.from(document.querySelectorAll(
+        '#sourceOptions input[type="checkbox"]:checked'
+      )).map(checkbox => checkbox.value);
+
+      if (keyword) {
+        params.set('keyword', keyword);
+      }
+      if (timeRange !== 'all') {
+        params.set('time', timeRange);
+      }
+      if (sortOrder !== 'default') {
+        params.set('sort', sortOrder);
+      }
+      if (sourceIds.length) {
+        params.set('source', sourceIds.join('-'));
+      }
+
+      const query = params.toString();
+      window.location.href = '{{ url_for("dashboard") }}' + (query ? `?${query}` : '');
+    });
+
+    document.querySelectorAll('[data-published-at]').forEach(element => {
+      const rawDate = element.dataset.publishedAt.trim();
+      if (!rawDate) {
+        element.textContent = 'Publication time unavailable';
+        return;
+      }
+
+      let isoDate = rawDate.replace(' ', 'T');
+      if (!/(Z|[+-]\d{2}:?\d{2})$/.test(isoDate)) {
+        // PostgreSQL returns a timezone-free value, but cached RSS dates are UTC.
+        isoDate += 'Z';
+      }
+
+      const publishedAt = new Date(isoDate);
+      if (Number.isNaN(publishedAt.getTime())) {
+        element.textContent = 'Publication time unavailable';
+        return;
+      }
+
+      element.textContent = publishedAt.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+    });
+
     document.getElementById('textForm').addEventListener('submit', async function(e) {
       e.preventDefault();
 
@@ -198,6 +539,8 @@
 
       alert('Text entry added successfully!');
     });
+
+    loadFilterSources();
   </script>
 </body>
 </html>
