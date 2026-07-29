@@ -15,6 +15,12 @@ INVALID_TIME_FILTER_MESSAGE = "Invalid time filter. Use 'all', '48h', or '7d'."
 SUPPORTED_SORT_ORDERS = ("default", "newest", "oldest")
 INVALID_SORT_MESSAGE = "Invalid sort option. Use 'default', 'newest', or 'oldest'."
 
+# WIP: the caching/AI pipeline will eventually save one of these labels per article.
+SUPPORTED_IMPACT_FILTERS = ("all", "good", "bad", "neutral", "unknown")
+INVALID_IMPACT_MESSAGE = (
+    "Invalid impact filter. Use 'all', 'good', 'bad', 'neutral', or 'unknown'."
+)
+
 
 def normalize_datetime(value):
     """Converts a database datetime or ISO date string to UTC."""
@@ -138,11 +144,34 @@ def filter_by_source(articles, source_name):
     return filtered_articles
 
 
+def filter_by_impact(articles, impact="all"):
+    """Returns cached articles that match the selected impact label."""
+    if not isinstance(impact, str) or not impact.strip():
+        return list(articles)
+
+    normalized_impact = impact.strip().casefold()
+    if normalized_impact not in SUPPORTED_IMPACT_FILTERS:
+        raise ValueError(INVALID_IMPACT_MESSAGE)
+
+    if normalized_impact == "all":
+        return list(articles)
+
+    filtered_articles = []
+    for article in articles:
+        # Until classification is connected, missing labels count as unknown.
+        article_impact = str(article.get("impact") or "unknown").strip().casefold()
+        if article_impact == normalized_impact:
+            filtered_articles.append(article)
+
+    return filtered_articles
+
+
 def apply_article_filters(
     articles,
     time_range="all",
     source_name="all",
     keyword="",
+    impact="all",
     sort_order="default",
     now=None
 ):
@@ -150,6 +179,7 @@ def apply_article_filters(
     # Remove nonmatching articles first, then sort the smaller final result.
     filtered_articles = filter_by_time(articles, time_range, now)
     filtered_articles = filter_by_source(filtered_articles, source_name)
+    filtered_articles = filter_by_impact(filtered_articles, impact)
     filtered_articles = filter_by_keyword(filtered_articles, keyword)
 
     return sort_articles(filtered_articles, sort_order)
