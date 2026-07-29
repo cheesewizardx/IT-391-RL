@@ -63,6 +63,10 @@ def handle_register():
 
     if len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+
+    # bcrypt only accepts the first 72 bytes of a password safely.
+    if len(password.encode('utf-8')) > 72:
+        return jsonify({'error': 'Password must be 72 bytes or fewer'}), 400
     
     try:
         # Create user using your existing user manager
