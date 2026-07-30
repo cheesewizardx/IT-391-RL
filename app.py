@@ -51,7 +51,10 @@ def register():
 # Handle registration form submission
 @app.route('/register', methods=['POST'])
 def handle_register():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON request body is required'}), 400
+
     username = data.get('username')
     password = data.get('password')
     email = data.get('email')
@@ -99,7 +102,10 @@ def login():
 # Handle login form submission
 @app.route('/login', methods=['POST'])
 def handle_login():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON request body is required'}), 400
+
     username = data.get('username')
     password = data.get('password')
 

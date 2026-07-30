@@ -346,10 +346,11 @@ def insert_source(name: str, url: str = None, category: str = None, description:
     except psycopg.IntegrityError:
         db.rollback()
         print("Source already exists")
-        # Return the existing source's ID
-        cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
-        result = cursor.fetchone()
-        return result[0] if result else 0
+        # Return the existing source's ID using a fresh cursor.
+        with db.cursor() as cursor:
+            cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
+            result = cursor.fetchone()
+            return result[0] if result else 0
     except Exception as e:
         print(f"The error '{e}' occurred")
         if db:
@@ -549,7 +550,7 @@ def insert_article(source_id, title, link, summary, published_at):
 
     except Exception as e:
         print(f"Error inserting article: {e}")
-        return None
+        raise
 
 def get_articles_by_source(source_id, limit=10):
     """Get recent articles from a specific source"""
