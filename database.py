@@ -3,7 +3,6 @@ from datetime import timezone
 import os
 
 import psycopg
-from cache import ttl_cache
 
 def create_connection():
     """Create a database connection"""
@@ -76,6 +75,20 @@ def ensure_user_sources_table(cursor):
             PRIMARY KEY (user_id, source_id)
         )
     """)
+
+
+def ensure_user_text_entries_table(cursor):
+    """Ensure the table for user-created text entries exists."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_text_entries (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
 
 
 def insert_user(username: str, hashed_password: bytes, email: str = None, first_name: str = None, last_name: str = None) -> int:
@@ -253,6 +266,65 @@ def retrieve_text() -> list:
             db.close()
 
 
+def insert_user_text_entry(user_id: int, title: str, content: str) -> int:
+    """Insert a text entry belonging to a user."""
+    db = create_connection()
+    if db is None:
+        return 0
+
+    try:
+        with db.cursor() as cursor:
+            ensure_user_text_entries_table(cursor)
+            cursor.execute(
+                "INSERT INTO user_text_entries (user_id, title, content) VALUES (%s, %s, %s)",
+                [user_id, title, content]
+            )
+            db.commit()
+            return 1
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        db.rollback()
+        return 0
+    finally:
+        db.close()
+
+
+def get_user_text_entries(user_id: int) -> list:
+    """Retrieve a user's text entries, newest first."""
+    db = create_connection()
+    if db is None:
+        return []
+
+    try:
+        with db.cursor() as cursor:
+            ensure_user_text_entries_table(cursor)
+            db.commit()
+            cursor.execute(
+                """
+                SELECT id, title, content, created_at
+                FROM user_text_entries
+                WHERE user_id = %s
+                ORDER BY created_at DESC, id DESC
+                """,
+                [user_id]
+            )
+            return [
+                {
+                    'id': row[0],
+                    'title': row[1],
+                    'content': row[2],
+                    'created_at': row[3]
+                }
+                for row in cursor.fetchall()
+            ]
+    except Exception as e:
+        print(f"The error '{e}' occurred")
+        return []
+    finally:
+        db.close()
+
+
+
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
     """Inserts a new news source into the database"""
     db = create_connection()
@@ -288,7 +360,6 @@ def insert_source(name: str, url: str = None, category: str = None, description:
             db.close()
 
 
-@ttl_cache(seconds=10)
 def get_all_sources() -> list:
     """Retrieves all news sources from the database"""
     db = create_connection()
@@ -497,7 +568,6 @@ def get_articles_by_source(source_id, limit=10):
         print(f"Error getting articles by source: {e}")
         return []
 
-@ttl_cache(seconds=3600)
 def get_all_articles(limit=20):
     """Get recent articles from all sources for the dashboard"""
     try:
@@ -549,12 +619,14 @@ def update_article_summary(article_id, summary):
 def get_db_connection():
     return create_connection()
 
-@ttl_cache(seconds=10)
 def get_sources_for_user(user_id):
     db = create_connection()
 
     if not db:
-        return None
+        return {
+            "subscribed": [],
+            "available": []
+        }
 
     try:
         with db.cursor() as cur:
@@ -607,7 +679,10 @@ def get_sources_for_user(user_id):
     except Exception as e:
         print(e)
 
-        return None
+        return {
+            "subscribed": [],
+            "available": []
+        }
 
     finally:
         db.close()
@@ -631,7 +706,6 @@ def toggle_user_source_subscription(user_id, source_id):
                     WHERE user_id = %s AND source_id = %s
                 """, (user_id, source_id))
                 conn.commit()
-                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": False
@@ -643,7 +717,6 @@ def toggle_user_source_subscription(user_id, source_id):
                     VALUES (%s, %s)
                 """, (user_id, source_id))
                 conn.commit()
-                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": True

@@ -532,16 +532,25 @@
     document.getElementById('textForm').addEventListener('submit', async function(e) {
       e.preventDefault();
 
-      const title = document.getElementById('textTitle').value;
-      const content = document.getElementById('textContent').value;
+      const formData = new FormData();
+      formData.append('title', document.getElementById('textTitle').value);
+      formData.append('content', document.getElementById('textContent').value);
 
-      // In a real app, you would send this data to your backend
-      console.log('Adding text entry:', {title, content});
+      try {
+        const response = await fetch('{{ url_for("save_text_entry") }}', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await response.json();
 
-      // Reset form
-      document.getElementById('textForm').reset();
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to save text entry');
+        }
 
-      alert('Text entry added successfully!');
+        window.location.reload();
+      } catch (error) {
+        alert(error.message);
+      }
     });
 
     loadFilterSources();

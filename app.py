@@ -62,9 +62,7 @@ def handle_register():
     if not username or not password:
         return jsonify({'error': 'Username and password are required'}), 400
 
-    # The users table stores usernames in a VARCHAR(50) column.
-    if len(username) > 50:
-        return jsonify({'error': 'Username must be 50 characters or fewer'}), 400
+
 
     if len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
@@ -150,6 +148,8 @@ def dashboard():
         print(f"Error loading dashboard articles: {e}")
         error_message = "Unable to load your personalized news right now."
 
+    text_entries = db.get_user_text_entries(current_user.id)
+
     return render_template(
         'dashboard.html',
         news=articles,
@@ -160,7 +160,7 @@ def dashboard():
         selected_source_ids=selected_source_ids or [],
         selected_keyword=keyword,
         selected_sort_order=sort_order,
-        text_entries=[]
+        text_entries=text_entries
     )
 
 # Settings route - only accessible to logged-in users
@@ -217,11 +217,6 @@ def get_sources():
     try:
         data = db.get_sources_for_user(current_user.id)
 
-        if data is None:
-            return jsonify({
-                "error": "Unable to load sources"
-            }), 500
-
         return jsonify(data)
 
     except Exception as e:
@@ -235,13 +230,13 @@ def get_sources():
 @login_required
 def toggle_source(source_id):
     try:
-        success = db.toggle_user_source_subscription(
+        result = db.toggle_user_source_subscription(
             current_user.id,
             source_id
         )
 
-        if success:
-            return jsonify({"success": True})
+        if result.get("success"):
+            return jsonify(result)
 
         return jsonify({
             "error": "Unable to update subscription"
@@ -258,13 +253,13 @@ def toggle_source(source_id):
 @login_required
 def save_text_entry():
     try:
-        content = request.form.get('content')
-        
-        if not content:
-            return jsonify({'error': 'Content is required'}), 400
-        
-        # Save to database - need to implement this in database.py
-        success = db.insert_user_text_entry(current_user.id, content)
+        title = request.form.get('title', '').strip()
+        content = request.form.get('content', '').strip()
+
+        if not title or not content:
+            return jsonify({'error': 'Title and content are required'}), 400
+
+        success = db.insert_user_text_entry(current_user.id, title, content)
         
         if success:
             return jsonify({'success': True})
