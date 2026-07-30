@@ -53,7 +53,7 @@ def ensure_users_table(cursor):
 
 
 def ensure_sources_table(cursor):
-    """Ensure the sources table exists."""
+    """Ensure the sources table exists with all required columns."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sources (
             id SERIAL PRIMARY KEY,
@@ -63,6 +63,11 @@ def ensure_sources_table(cursor):
             description TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the last_scraped column.
+    cursor.execute("""
+        ALTER TABLE sources ADD COLUMN IF NOT EXISTS last_scraped TIMESTAMP
     """)
 
 
@@ -563,6 +568,13 @@ def update_article_summary(article_id, summary):
                 WHERE id = %s
             """, (summary, article_id))
             conn.commit()
+
+            if cur.rowcount > 0:
+                # Otherwise a cached dashboard listing keeps showing the old
+                # summary (e.g. "Loading...") for up to its full TTL even
+                # though the real value just changed underneath it.
+                get_all_articles.clear_all()
+
             return cur.rowcount > 0
     except Exception as e:
         print(f"Error updating article summary: {e}")
@@ -867,6 +879,10 @@ def get_stale_sources_for_user(user_id, stale_minutes=60):
     try:
         with db.cursor() as cursor:
 
+            ensure_sources_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
                 SELECT
                     s.id,
@@ -951,6 +967,7 @@ def get_articles_needing_summary():
                 SELECT id, source_id, title, link, summary, published_at, description
                 FROM articles
                 WHERE summary IS NULL OR  char_length(summary) < 12
+                ORDER BY id
                 LIMIT 5;
             """)
 

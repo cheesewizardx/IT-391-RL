@@ -54,6 +54,44 @@ def test_get_sources_for_user_error_path_returns_none_and_is_not_cached(monkeypa
     assert create_connection_mock.call_count == 2
 
 
+def test_update_article_summary_clears_all_articles_cache_on_success(monkeypatch):
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 1
+
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value = mock_cursor
+
+    monkeypatch.setattr(database, "create_connection", MagicMock(return_value=mock_conn))
+
+    clear_all_mock = MagicMock()
+    monkeypatch.setattr(database.get_all_articles, "clear_all", clear_all_mock)
+
+    result = database.update_article_summary(1, "A real summary.")
+
+    assert result is True
+    clear_all_mock.assert_called_once_with()
+
+
+def test_update_article_summary_does_not_clear_cache_when_no_row_updated(monkeypatch):
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 0
+
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value = mock_cursor
+
+    monkeypatch.setattr(database, "create_connection", MagicMock(return_value=mock_conn))
+
+    clear_all_mock = MagicMock()
+    monkeypatch.setattr(database.get_all_articles, "clear_all", clear_all_mock)
+
+    result = database.update_article_summary(999, "A real summary.")
+
+    assert result is False
+    clear_all_mock.assert_not_called()
+
+
 def test_toggle_user_source_subscription_invalidates_sources_cache(monkeypatch):
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = None  # not subscribed -> will subscribe
