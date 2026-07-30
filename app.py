@@ -9,6 +9,7 @@ import flask_login
 import os
 from dotenv import load_dotenv
 import database as db
+from services import article_filter_service
 from services import article_service
 from services import rss_service
 import user_manager as manager
@@ -63,8 +64,16 @@ def handle_register():
     if not username or not password:
         return jsonify({'error': 'Username and password are required'}), 400
 
+    # The users table stores usernames in a VARCHAR(50) column.
+    if len(username) > 50:
+        return jsonify({'error': 'Username must be 50 characters or fewer'}), 400
+
     if len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+
+    # bcrypt only accepts the first 72 bytes of a password safely.
+    if len(password.encode('utf-8')) > 72:
+        return jsonify({'error': 'Password must be 72 bytes or fewer'}), 400
     
     try:
         # Create user using your existing user manager
@@ -117,15 +126,28 @@ def handle_login():
 def dashboard():
     articles = []
     error_message = None
+    time_range = request.args.get('time', 'all')
+    source_filter = request.args.get('source', 'all')
+    keyword = request.args.get('keyword', '')
+    sort_order = request.args.get('sort', 'default')
+    selected_source_ids = None
 
     try:
+        selected_source_ids = article_filter_service.parse_source_ids(source_filter)
         articles = article_service.get_dashboard_articles(
-            user_id=current_user.id
+            user_id=current_user.id,
+            time_range=time_range,
+            selected_source_ids=selected_source_ids,
+            keyword=keyword,
+            sort_order=sort_order
         )
 
         if not articles:
             error_message = "No personalized articles available yet."
 
+    except (TypeError, ValueError) as e:
+        print(f"Invalid dashboard filter: {e}")
+        error_message = str(e)
     except Exception as e:
         print(f"Error loading dashboard articles: {e}")
         error_message = "Unable to load your personalized news right now."
@@ -135,6 +157,11 @@ def dashboard():
         news=articles,
         username=current_user.username,
         error_message=error_message,
+        selected_time_range=time_range,
+        selected_source_filter=source_filter,
+        selected_source_ids=selected_source_ids or [],
+        selected_keyword=keyword,
+        selected_sort_order=sort_order,
         text_entries=[]
     )
 
