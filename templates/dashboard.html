@@ -405,8 +405,12 @@
   {% endfor %}
 
   <script>
+    // Restore selected source checkboxes from URLs such as ?source=1-2-7.
+    const sourceParam = new URLSearchParams(window.location.search).get('source');
     const selectedSourceIds = new Set(
-      {{ selected_source_ids | tojson }}.map(String)
+      sourceParam && sourceParam !== 'all'
+        ? sourceParam.split('-').filter(sourceId => /^\d+$/.test(sourceId))
+        : []
     );
 
     function updateSourcePickerLabel() {
@@ -543,4 +547,4 @@
     loadFilterSources();
   </script>
 </body>
-</html>
+</html> 
