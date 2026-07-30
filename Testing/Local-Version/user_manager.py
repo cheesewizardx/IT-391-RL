@@ -17,6 +17,7 @@ class user (UserMixin):
         """Returns the username as the user ID"""
         return str(self.username)
 
+
 def create_user(username, password):
     """Creates a new user in the database"""
     salt = crypto.gensalt()
@@ -30,6 +31,7 @@ def create_user(username, password):
         return user(username, True)
     return None
 
+
 def authenticate_user(username,password):
     """Authenticates a user against the database"""
 
@@ -38,4 +40,3 @@ def authenticate_user(username,password):
     if stored_hashed_password:
         return crypto.checkpw(password.encode('utf-8'), stored_hashed_password)
     return False
-    

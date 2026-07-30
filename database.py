@@ -1,7 +1,8 @@
 # database.py - Simple database implementation for user management
-import psycopg
+from datetime import timezone
 import os
 
+import psycopg
 from cache import ttl_cache
 
 def create_connection():
@@ -34,7 +35,7 @@ def create_connection():
 
 
 def ensure_users_table(cursor):
-    """Ensure the users table exists with settings columns."""
+    """Ensure the users table and required account columns exist."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -48,6 +49,7 @@ def ensure_users_table(cursor):
             notifications_enabled BOOLEAN DEFAULT TRUE
         )
     """)
+
 
 
 def ensure_sources_table(cursor):
@@ -254,10 +256,10 @@ def retrieve_text() -> list:
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
     """Inserts a new news source into the database"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_sources_table(cursor)
@@ -290,10 +292,10 @@ def insert_source(name: str, url: str = None, category: str = None, description:
 def get_all_sources() -> list:
     """Retrieves all news sources from the database"""
     db = create_connection()
-    
+
     if not db:
         return []
-        
+
     try:
         with db.cursor() as cursor:
             ensure_sources_table(cursor)
@@ -319,25 +321,25 @@ def get_all_sources() -> list:
 def get_user_sources(user_id: int) -> list:
     """Retrieves all sources subscribed by a specific user"""
     db = create_connection()
-    
+
     if not db:
         return []
-        
+
     try:
         with db.cursor() as cursor:
             ensure_users_table(cursor)
             ensure_sources_table(cursor)
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute("""
-                SELECT s.id, s.name, s.url, s.category, s.description 
+                SELECT s.id, s.name, s.url, s.category, s.description
                 FROM sources s
                 JOIN user_sources us ON s.id = us.source_id
                 JOIN users u ON us.user_id = u.id
                 WHERE u.id = %s
                 ORDER BY s.name
             """, [user_id])
-            
+
             results = cursor.fetchall()
             return [
                 {
@@ -359,16 +361,16 @@ def get_user_sources(user_id: int) -> list:
 def subscribe_user_to_source(user_id: int, source_id: int) -> int:
     """Subscribes a user to a specific source"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_users_table(cursor)
             ensure_sources_table(cursor)
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "INSERT INTO user_sources (user_id, source_id) VALUES (%s, %s)",
                 [user_id, source_id]
@@ -393,19 +395,19 @@ def subscribe_user_to_source(user_id: int, source_id: int) -> int:
 def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
     """Unsubscribes a user from a specific source"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "DELETE FROM user_sources WHERE user_id = %s AND source_id = %s",
                 [user_id, source_id]
             )
-            
+
             if cursor.rowcount > 0:
                 db.commit()
                 print(f"User {user_id} unsubscribed from source {source_id}")
@@ -426,19 +428,19 @@ def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
 def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
     """Checks if a user is subscribed to a specific source"""
     db = create_connection()
-    
+
     if not db:
         return False
-        
+
     try:
         with db.cursor() as cursor:
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "SELECT 1 FROM user_sources WHERE user_id = %s AND source_id = %s",
                 [user_id, source_id]
             )
-            
+
             result = cursor.fetchone()
             return result is not None
     except Exception as e:
@@ -458,7 +460,7 @@ def insert_article(source_id, title, link, summary, published_at):
             cur = conn.cursor()
 
             cur.execute("""
-                INSERT INTO articles 
+                INSERT INTO articles
                     (source_id, title, link, summary, published_at)
                 VALUES (%s, %s, %s, %s, %s)
                 ON CONFLICT (link) DO NOTHING
@@ -485,7 +487,7 @@ def get_articles_by_source(source_id, limit=10):
             cur = conn.cursor()
             cur.execute("""
                 SELECT id, source_id, title, link, summary, published_at, created_at
-                FROM articles 
+                FROM articles
                 WHERE source_id = %s
                 ORDER BY published_at DESC
                 LIMIT %s
@@ -520,7 +522,7 @@ def get_article_by_link(link):
             cur = conn.cursor()
             cur.execute("""
                 SELECT id, source_id, title, link, summary, published_at, created_at
-                FROM articles 
+                FROM articles
                 WHERE link = %s
             """, (link,))
             return cur.fetchone()
@@ -534,7 +536,7 @@ def update_article_summary(article_id, summary):
         with get_db_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
-                UPDATE articles 
+                UPDATE articles
                 SET summary = %s
                 WHERE id = %s
             """, (summary, article_id))
@@ -619,7 +621,7 @@ def toggle_user_source_subscription(user_id, source_id):
             cur = conn.cursor()
             # Check if the user is already subscribed
             cur.execute("""
-                SELECT 1 FROM user_sources 
+                SELECT 1 FROM user_sources
                 WHERE user_id = %s AND source_id = %s
             """, (user_id, source_id))
             if cur.fetchone():
@@ -730,9 +732,19 @@ def retrieve_user_profile_by_id(user_id):
         if db:
             db.close()
 
-@ttl_cache(seconds=3600)
-def get_articles_for_user (user_id, limit=20):
-    """Fetches articles for a user based on their subscribed sources"""
+def get_articles_for_user(
+    user_id,
+    limit=20,
+    *,
+    published_after=None,
+    selected_source_ids=None,
+    keyword=None,
+    sort_direction="DESC"
+):
+    """Fetches articles for a user based on their subscribed sources."""
+    if sort_direction not in ("ASC", "DESC"):
+        raise ValueError("Invalid database sort direction")
+
     db = create_connection()
 
     if not db:
@@ -749,15 +761,53 @@ def get_articles_for_user (user_id, limit=20):
             if not source_ids:
                 return []  # User has no subscriptions
 
-            # Fetch articles from the subscribed sources
-            cursor.execute("""
+            if selected_source_ids:
+                # Only keep requested sources that belong to this user's subscriptions.
+                requested_source_ids = {int(source_id) for source_id in selected_source_ids}
+                source_ids = [
+                    source_id for source_id in source_ids
+                    if source_id in requested_source_ids
+                ]
+
+                if not source_ids:
+                    return []
+
+            # Build the existing query, adding the time condition only when requested.
+            query = """
                 SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
                 FROM articles a
                 JOIN sources s ON a.source_id = s.id
                 WHERE a.source_id = ANY(%s)
-                ORDER BY a.published_at DESC
-                LIMIT %s
-            """, (source_ids, limit))
+            """
+            query_params = [source_ids]
+
+            if published_after is not None:
+                query += " AND a.published_at >= %s"
+
+                # published_at is stored as a timezone-naive UTC timestamp.
+                # Remove timezone information after converting the cutoff to UTC.
+                if getattr(published_after, "tzinfo", None) is not None:
+                    published_after = published_after.astimezone(timezone.utc).replace(tzinfo=None)
+
+                query_params.append(published_after)
+
+            if isinstance(keyword, str) and keyword.strip():
+                # Search cached titles and summaries without treating %, _ or other
+                # user input as SQL wildcard syntax.
+                keyword = keyword.strip()
+                query += """
+                    AND (
+                        POSITION(LOWER(%s) IN LOWER(a.title)) > 0
+                        OR POSITION(LOWER(%s) IN LOWER(COALESCE(a.summary, ''))) > 0
+                    )
+                """
+                query_params.extend([keyword, keyword])
+
+            # sort_direction is safe to insert because it was checked above.
+            query += f" ORDER BY a.published_at {sort_direction} NULLS LAST LIMIT %s"
+            query_params.append(limit)
+
+            cursor.execute(query, query_params)
 
             articles = [
                 {
@@ -796,7 +846,7 @@ def get_stale_sources_for_user(user_id, stale_minutes=60):
         with db.cursor() as cursor:
 
             cursor.execute("""
-                SELECT 
+                SELECT
                     s.id,
                     s.name,
                     s.url,
