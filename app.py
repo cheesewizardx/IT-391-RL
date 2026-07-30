@@ -1,5 +1,7 @@
 # app.py - Main application file for the news dashboard
 
+import threading
+import time
 from datetime import timedelta
 from flask import Flask, jsonify, render_template, url_for, redirect, request
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
@@ -262,5 +264,28 @@ def summarize_task():
         "summarized": count
     })
 
+def _background_summarizer(interval_seconds=60):
+    while True:
+        try:
+            count = rss_service.summarize_pending_articles()
+            if count:
+                print(f"Background summarizer: summarized {count} articles")
+        except Exception as e:
+            print(f"Background summarizer failed: {e}")
+        time.sleep(interval_seconds)
+
+def _start_background_summarizer():
+    threading.Thread(target=_background_summarizer, daemon=True).start()
+
+# Under gunicorn (production), this module is imported once per worker (never
+# __name__ == '__main__'), so start immediately.
+if __name__ != '__main__':
+    _start_background_summarizer()
+
 if __name__ == '__main__':
+    # Local `python app.py` with the Werkzeug debug reloader re-execs this script
+    # in a child process with WERKZEUG_RUN_MAIN=true. Only start there, not in the
+    # parent monitor process, to avoid running the loop twice.
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        _start_background_summarizer()
     app.run(debug=True)
