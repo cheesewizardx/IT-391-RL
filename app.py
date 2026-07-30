@@ -154,10 +154,13 @@ def dashboard():
         print(f"Error loading dashboard articles: {e}")
         error_message = "Unable to load your personalized news right now."
 
+    profile = manager.get_user_profile(current_user.username) or {}
+
     return render_template(
         'dashboard.html',
         news=articles,
         username=current_user.username,
+        theme=profile.get('theme', 'light'),
         error_message=error_message,
         selected_time_range=time_range,
         selected_source_filter=source_filter,
@@ -170,27 +173,56 @@ def dashboard():
 @app.route('/settings')
 @login_required
 def settings():
-    # Get user's profile data
-    profile = manager.get_user_profile(current_user.username)
-    
-    return render_template('settings.html', 
-                         username=current_user.username,
-                         profile=profile)
+    profile = manager.get_user_profile(current_user.username) or {
+        'email': '',
+        'first_name': '',
+        'last_name': '',
+        'theme': 'light',
+        'digest_hours': 48,
+        'notifications_enabled': True
+    }
+
+    return render_template(
+        'settings.html',
+        username=current_user.username,
+        profile=profile,
+        saved=request.args.get('saved') == '1'
+    )
 
 # Handle settings form submission
 @app.route('/settings', methods=['POST'])
 @login_required
 def update_settings():
+    email = request.form.get('email', '').strip() or None
+    first_name = request.form.get('first_name', '').strip() or None
+    last_name = request.form.get('last_name', '').strip() or None
+    theme = request.form.get('theme', 'light')
+    notifications_enabled = request.form.get('notifications_enabled') == 'on'
+
     try:
-        # Get form data
-        email = request.form.get('email')
-        first_name = request.form.get('first_name')
-        last_name = request.form.get('last_name')
-        theme = request.form.get('theme')
-        digest_hours = request.form.get('digest_hours')
-        notifications_enabled = request.form.get('notifications_enabled') == 'on'
-        
-        # Update user settings
+        digest_hours = int(request.form.get('digest_hours', '48'))
+    except ValueError:
+        digest_hours = 0
+
+    profile = {
+        'email': email,
+        'first_name': first_name,
+        'last_name': last_name,
+        'theme': theme,
+        'digest_hours': digest_hours,
+        'notifications_enabled': notifications_enabled
+    }
+
+    if theme not in ('light', 'dark') or digest_hours not in (24, 48, 168):
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='Invalid settings selection.',
+            saved=False
+        ), 400
+
+    try:
         success = manager.update_user_settings(
             current_user.username,
             email,
@@ -200,18 +232,26 @@ def update_settings():
             digest_hours,
             notifications_enabled
         )
-        
+
         if success:
-            return redirect(url_for('settings'))
-        else:
-            return render_template('settings.html', 
-                                 username=current_user.username,
-                                 error='Failed to update settings')
+            return redirect(url_for('settings', saved='1'))
+
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='Failed to update settings.',
+            saved=False
+        ), 400
     except Exception as e:
         print(f"Error updating settings: {e}")
-        return render_template('settings.html', 
-                             username=current_user.username,
-                             error='An error occurred while updating settings')
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='An error occurred while updating settings.',
+            saved=False
+        ), 500
 
 # Sources route - only accessible to logged-in users
 @app.route('/sources', methods=['GET'])
