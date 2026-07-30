@@ -154,8 +154,6 @@ def dashboard():
         print(f"Error loading dashboard articles: {e}")
         error_message = "Unable to load your personalized news right now."
 
-    text_entries = db.get_user_text_entries(current_user.id)
-
     return render_template(
         'dashboard.html',
         news=articles,
@@ -165,8 +163,7 @@ def dashboard():
         selected_source_filter=source_filter,
         selected_source_ids=selected_source_ids or [],
         selected_keyword=keyword,
-        selected_sort_order=sort_order,
-        text_entries=text_entries
+        selected_sort_order=sort_order
     )
 
 # Settings route - only accessible to logged-in users
@@ -254,26 +251,7 @@ def toggle_source(source_id):
             "error": "Server error"
         }), 500
 
-# Handle saving text entries (from dashboard)
-@app.route('/save_text_entry', methods=['POST'])
-@login_required
-def save_text_entry():
-    try:
-        title = request.form.get('title', '').strip()
-        content = request.form.get('content', '').strip()
 
-        if not title or not content:
-            return jsonify({'error': 'Title and content are required'}), 400
-
-        success = db.insert_user_text_entry(current_user.id, title, content)
-        
-        if success:
-            return jsonify({'success': True})
-        else:
-            return jsonify({'error': 'Failed to save text entry'}), 400
-    except Exception as e:
-        print(f"Error saving text entry: {e}")
-        return jsonify({'error': 'An error occurred while saving text entry'}), 500
 
 # Logout route
 @app.route('/logout')

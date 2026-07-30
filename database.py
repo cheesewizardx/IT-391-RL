@@ -77,17 +77,6 @@ def ensure_user_sources_table(cursor):
     """)
 
 
-def ensure_user_text_entries_table(cursor):
-    """Ensure the table for user-created text entries exists."""
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS user_text_entries (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
 
 
 
@@ -266,62 +255,6 @@ def retrieve_text() -> list:
             db.close()
 
 
-def insert_user_text_entry(user_id: int, title: str, content: str) -> int:
-    """Insert a text entry belonging to a user."""
-    db = create_connection()
-    if db is None:
-        return 0
-
-    try:
-        with db.cursor() as cursor:
-            ensure_user_text_entries_table(cursor)
-            cursor.execute(
-                "INSERT INTO user_text_entries (user_id, title, content) VALUES (%s, %s, %s)",
-                [user_id, title, content]
-            )
-            db.commit()
-            return 1
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        db.rollback()
-        return 0
-    finally:
-        db.close()
-
-
-def get_user_text_entries(user_id: int) -> list:
-    """Retrieve a user's text entries, newest first."""
-    db = create_connection()
-    if db is None:
-        return []
-
-    try:
-        with db.cursor() as cursor:
-            ensure_user_text_entries_table(cursor)
-            db.commit()
-            cursor.execute(
-                """
-                SELECT id, title, content, created_at
-                FROM user_text_entries
-                WHERE user_id = %s
-                ORDER BY created_at DESC, id DESC
-                """,
-                [user_id]
-            )
-            return [
-                {
-                    'id': row[0],
-                    'title': row[1],
-                    'content': row[2],
-                    'created_at': row[3]
-                }
-                for row in cursor.fetchall()
-            ]
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        return []
-    finally:
-        db.close()
 
 
 

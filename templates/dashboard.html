@@ -115,35 +115,7 @@
     .news-summary {
       margin: 8px 0;
     }
-    .text-entry {
-      background-color: #f8f9fa;
-      padding: 15px;
-      border-radius: 4px;
-      margin-bottom: 10px;
-    }
-    .text-entry-title {
-      color: #3498db;
-      margin: 0 0 10px 0;
-    }
-    .add-text-form {
-      background-color: #f8f9fa;
-      padding: 20px;
-      border-radius: 4px;
-      margin-bottom: 30px;
-    }
-    .add-text-form input,
-    .add-text-form textarea {
-      width: 100%;
-      padding: 10px;
-      margin-bottom: 10px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      box-sizing: border-box;
-    }
-    .add-text-form textarea {
-      height: 100px;
-      resize: vertical;
-    }
+
     .submit-button {
       background-color: var(--red);
       color: white;
@@ -307,14 +279,7 @@
     </div>
   </div>
 
-  <div class="add-text-form">
-    <h2>Add New Text Entry</h2>
-    <form id="textForm">
-      <input type="text" id="textTitle" placeholder="Title" required>
-      <textarea id="textContent" placeholder="Enter your text here..." required></textarea>
-      <button type="submit" class="submit-button">Add Text</button>
-    </form>
-  </div>
+
 
   <section class="filter-panel" aria-labelledby="filter-heading">
     <h2 id="filter-heading">Filter Your News</h2>
@@ -396,13 +361,6 @@
   {% endif %}
 {% endif %}
 
-  <h2>Your Text Entries</h2>
-  {% for entry in text_entries %}
-  <div class="text-entry">
-    <h3 class="text-entry-title">{{ entry.title }}</h3>
-    <p>{{ entry.content }}</p>
-  </div>
-  {% endfor %}
 
   <script>
     // Restore selected source checkboxes from URLs such as ?source=1-2-7.
@@ -529,29 +487,6 @@
       });
     });
 
-    document.getElementById('textForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-
-      const formData = new FormData();
-      formData.append('title', document.getElementById('textTitle').value);
-      formData.append('content', document.getElementById('textContent').value);
-
-      try {
-        const response = await fetch('{{ url_for("save_text_entry") }}', {
-          method: 'POST',
-          body: formData
-        });
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to save text entry');
-        }
-
-        window.location.reload();
-      } catch (error) {
-        alert(error.message);
-      }
-    });
 
     loadFilterSources();
   </script>
