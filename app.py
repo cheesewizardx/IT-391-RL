@@ -190,6 +190,11 @@ def get_sources():
     try:
         data = db.get_sources_for_user(current_user.id)
 
+        if data is None:
+            return jsonify({
+                "error": "Unable to load sources"
+            }), 500
+
         return jsonify(data)
 
     except Exception as e:
