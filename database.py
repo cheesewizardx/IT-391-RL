@@ -78,6 +78,26 @@ def ensure_user_sources_table(cursor):
     """)
 
 
+def ensure_articles_table(cursor):
+    """Ensure the articles table exists with all required columns."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS articles (
+            id SERIAL PRIMARY KEY,
+            source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+            title TEXT,
+            link TEXT UNIQUE,
+            summary TEXT,
+            published_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the description column.
+    cursor.execute("""
+        ALTER TABLE articles ADD COLUMN IF NOT EXISTS description TEXT
+    """)
+
+
 def insert_user(username: str, hashed_password: bytes, email: str = None, first_name: str = None, last_name: str = None) -> int:
     """Inserts a new user into the database"""
     db = create_connection()
@@ -450,7 +470,7 @@ def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
         if db:
             db.close()
 
-def insert_article(source_id, title, link, summary, published_at):
+def insert_article(source_id, title, link, summary, published_at, description=None):
     """Insert a new article into the articles table.
     Returns article ID if inserted, None if duplicate.
     """
@@ -459,13 +479,15 @@ def insert_article(source_id, title, link, summary, published_at):
         with get_db_connection() as conn:
             cur = conn.cursor()
 
+            ensure_articles_table(cur)
+
             cur.execute("""
                 INSERT INTO articles
-                    (source_id, title, link, summary, published_at)
-                VALUES (%s, %s, %s, %s, %s)
+                    (source_id, title, link, summary, published_at, description)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (link) DO NOTHING
                 RETURNING id
-            """, (source_id, title, link, summary, published_at))
+            """, (source_id, title, link, summary, published_at, description))
 
             result = cur.fetchone()
 
@@ -921,8 +943,12 @@ def get_articles_needing_summary():
     try:
         with db.cursor() as cursor:
 
+            ensure_articles_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
-                SELECT *
+                SELECT id, source_id, title, link, summary, published_at, description
                 FROM articles
                 WHERE summary IS NULL OR  char_length(summary) < 12
                 LIMIT 5;
@@ -937,7 +963,8 @@ def get_articles_needing_summary():
                     "title": row[2],
                     "link": row[3],
                     "summary": row[4],
-                    "published_at": row[5]
+                    "published_at": row[5],
+                    "description": row[6]
                 }
                 for row in rows
             ]

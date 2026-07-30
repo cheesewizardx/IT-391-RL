@@ -5,7 +5,12 @@ import database as db
 from services.ai_service import ai_service
 
 HEADERS = {
-    "User-Agent": "TinyLocalNewsApp/1.0"
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
 }
 
 
@@ -32,6 +37,7 @@ def fetch_source(source):
         title = item.find("title")
         link = item.find("link")
         pub_date = item.find("pubDate")
+        description = item.find("description")
 
         if not title or not link:
             continue
@@ -43,6 +49,10 @@ def fetch_source(source):
             "published_at": (
                 pub_date.get_text(strip=True)
                 if pub_date else None
+            ),
+            "description": (
+                description.get_text(strip=True)
+                if description else None
             )
         })
 
@@ -65,7 +75,8 @@ def store_articles_for_source(source):
             article["title"],
             article["link"],
             None,
-            article["published_at"]
+            article["published_at"],
+            article["description"]
         )
 
         if not article_id:
@@ -90,14 +101,23 @@ def summarize_pending_articles():
 
     articles = db.get_articles_needing_summary()
 
+    summarized = 0
+
     for article in articles:
         try:
-            summary = ai_service.summarize_url(article["link"])
+            summary = ai_service.summarize_url(
+                article["link"],
+                fallback_text=article.get("description")
+            )
 
             db.update_article_summary(
                 article["id"],
                 summary
             )
 
+            summarized += 1
+
         except Exception as e:
             print(f"Summary failed: {e}")
+
+    return summarized
