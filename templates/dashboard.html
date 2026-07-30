@@ -307,15 +307,6 @@
     </div>
   </div>
 
-  <div class="add-text-form">
-    <h2>Add New Text Entry</h2>
-    <form id="textForm">
-      <input type="text" id="textTitle" placeholder="Title" required>
-      <textarea id="textContent" placeholder="Enter your text here..." required></textarea>
-      <button type="submit" class="submit-button">Add Text</button>
-    </form>
-  </div>
-
   <section class="filter-panel" aria-labelledby="filter-heading">
     <h2 id="filter-heading">Filter Your News</h2>
     <form id="articleFilterForm">
@@ -396,12 +387,6 @@
   {% endif %}
 {% endif %}
 
-  <h2>Your Text Entries</h2>
-  {% for entry in text_entries %}
-  <div class="text-entry">
-    <h3 class="text-entry-title">{{ entry.title }}</h3>
-    <p>{{ entry.content }}</p>
-  </div>
   {% endfor %}
 
   <script>
@@ -527,21 +512,6 @@
         minute: '2-digit',
         hour12: true
       });
-    });
-
-    document.getElementById('textForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-
-      const title = document.getElementById('textTitle').value;
-      const content = document.getElementById('textContent').value;
-
-      // In a real app, you would send this data to your backend
-      console.log('Adding text entry:', {title, content});
-
-      // Reset form
-      document.getElementById('textForm').reset();
-
-      alert('Text entry added successfully!');
     });
 
     loadFilterSources();

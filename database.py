@@ -228,56 +228,6 @@ def update_user_settings(username: str, email: str, first_name: str, last_name: 
             db.close()
 
 
-def insert_text(text : str) -> int:
-    """Inserts text into the database, 1 if successful, 0 if not"""
-    db = create_connection()
-    if db is None:
-        return 0
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS testing (
-                    words VARCHAR(100)
-                )
-            """)
-            cursor.execute("INSERT INTO testing (words) VALUES (%s)", [text])
-            db.commit()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    finally:
-        if db:
-            db.close()
-    return 1
-
-
-def retrieve_text() -> list:
-    """Retrieves all stored entries from the database"""
-    db = create_connection()
-    if db is None:
-        return []
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("SELECT words FROM testing")
-            return cursor.fetchall()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        return []
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        return []
-    finally:
-        if db:
-            db.close()
-
-
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
     """Inserts a new news source into the database"""
     db = create_connection()
