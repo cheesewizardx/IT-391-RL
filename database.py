@@ -52,7 +52,7 @@ def ensure_users_table(cursor):
 
 
 def ensure_sources_table(cursor):
-    """Ensure the sources table exists."""
+    """Ensure the sources table exists with all required columns."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sources (
             id SERIAL PRIMARY KEY,
@@ -62,6 +62,11 @@ def ensure_sources_table(cursor):
             description TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the last_scraped column.
+    cursor.execute("""
+        ALTER TABLE sources ADD COLUMN IF NOT EXISTS last_scraped TIMESTAMP
     """)
 
 
@@ -77,7 +82,24 @@ def ensure_user_sources_table(cursor):
     """)
 
 
-
+def ensure_articles_table(cursor):
+    """Ensure the articles table exists with all required columns."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS articles (
+            id SERIAL PRIMARY KEY,
+            source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+            title TEXT,
+            link TEXT UNIQUE,
+            summary TEXT,
+            published_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the description column.
+    cursor.execute("""
+        ALTER TABLE articles ADD COLUMN IF NOT EXISTS description TEXT
+    """)
 
 
 def insert_user(username: str, hashed_password: bytes, email: str = None, first_name: str = None, last_name: str = None) -> int:
@@ -203,59 +225,6 @@ def update_user_settings(username: str, email: str, first_name: str, last_name: 
     finally:
         if db:
             db.close()
-
-
-def insert_text(text : str) -> int:
-    """Inserts text into the database, 1 if successful, 0 if not"""
-    db = create_connection()
-    if db is None:
-        return 0
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS testing (
-                    words VARCHAR(100)
-                )
-            """)
-            cursor.execute("INSERT INTO testing (words) VALUES (%s)", [text])
-            db.commit()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    finally:
-        if db:
-            db.close()
-    return 1
-
-
-def retrieve_text() -> list:
-    """Retrieves all stored entries from the database"""
-    db = create_connection()
-    if db is None:
-        return []
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("SELECT words FROM testing")
-            return cursor.fetchall()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        return []
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        return []
-    finally:
-        if db:
-            db.close()
-
-
-
 
 
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
@@ -455,7 +424,7 @@ def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
         if db:
             db.close()
 
-def insert_article(source_id, title, link, summary, published_at):
+def insert_article(source_id, title, link, summary, published_at, description=None):
     """Insert a new article into the articles table.
     Returns article ID if inserted, None if duplicate.
     """
@@ -464,13 +433,15 @@ def insert_article(source_id, title, link, summary, published_at):
         with get_db_connection() as conn:
             cur = conn.cursor()
 
+            ensure_articles_table(cur)
+
             cur.execute("""
                 INSERT INTO articles
-                    (source_id, title, link, summary, published_at)
-                VALUES (%s, %s, %s, %s, %s)
+                    (source_id, title, link, summary, published_at, description)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (link) DO NOTHING
                 RETURNING id
-            """, (source_id, title, link, summary, published_at))
+            """, (source_id, title, link, summary, published_at, description))
 
             result = cur.fetchone()
 
@@ -545,6 +516,13 @@ def update_article_summary(article_id, summary):
                 WHERE id = %s
             """, (summary, article_id))
             conn.commit()
+
+            if cur.rowcount > 0:
+                # Otherwise a cached dashboard listing keeps showing the old
+                # summary (e.g. "Loading...") for up to its full TTL even
+                # though the real value just changed underneath it.
+                get_all_articles.clear_all()
+
             return cur.rowcount > 0
     except Exception as e:
         print(f"Error updating article summary: {e}")
@@ -852,6 +830,10 @@ def get_stale_sources_for_user(user_id, stale_minutes=60):
     try:
         with db.cursor() as cursor:
 
+            ensure_sources_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
                 SELECT
                     s.id,
@@ -928,10 +910,15 @@ def get_articles_needing_summary():
     try:
         with db.cursor() as cursor:
 
+            ensure_articles_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
-                SELECT *
+                SELECT id, source_id, title, link, summary, published_at, description
                 FROM articles
                 WHERE summary IS NULL OR  char_length(summary) < 12
+                ORDER BY id
                 LIMIT 5;
             """)
 
@@ -944,7 +931,8 @@ def get_articles_needing_summary():
                     "title": row[2],
                     "link": row[3],
                     "summary": row[4],
-                    "published_at": row[5]
+                    "published_at": row[5],
+                    "description": row[6]
                 }
                 for row in rows
             ]

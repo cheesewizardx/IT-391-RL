@@ -292,7 +292,6 @@ def toggle_source(source_id):
         }), 500
 
 
-
 # Logout route
 @app.route('/logout')
 @login_required
