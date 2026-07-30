@@ -52,6 +52,7 @@ def test_summarize_pending_articles_returns_count_of_successes(monkeypatch):
         {"id": 1, "link": "https://example.com/a1"},
         {"id": 2, "link": "https://example.com/a2"},
     ]
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=True))
     monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=articles))
     monkeypatch.setattr(rss_service.ai_service, "summarize_url", MagicMock(return_value="A summary."))
     update_mock = MagicMock()
@@ -68,6 +69,7 @@ def test_summarize_pending_articles_skips_failures_but_counts_successes(monkeypa
         {"id": 1, "link": "https://example.com/a1"},
         {"id": 2, "link": "https://example.com/a2"},
     ]
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=True))
     monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=articles))
 
     def fake_summarize_url(link, fallback_text=None):
@@ -89,6 +91,7 @@ def test_summarize_pending_articles_marks_permanent_failures_as_unavailable(monk
     articles = [
         {"id": 1, "link": "https://example.com/blocked", "description": None},
     ]
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=True))
     monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=articles))
     monkeypatch.setattr(
         rss_service.ai_service, "summarize_url", MagicMock(side_effect=Exception("404 Client Error"))
@@ -106,6 +109,7 @@ def test_summarize_pending_articles_passes_description_as_fallback(monkeypatch):
     articles = [
         {"id": 1, "link": "https://example.com/a1", "description": "RSS snippet text"},
     ]
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=True))
     monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=articles))
     summarize_url_mock = MagicMock(return_value="A summary.")
     monkeypatch.setattr(rss_service.ai_service, "summarize_url", summarize_url_mock)
@@ -119,8 +123,23 @@ def test_summarize_pending_articles_passes_description_as_fallback(monkeypatch):
 
 
 def test_summarize_pending_articles_returns_zero_when_nothing_pending(monkeypatch):
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=True))
     monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=[]))
 
     result = rss_service.summarize_pending_articles()
 
     assert result == 0
+
+
+def test_summarize_pending_articles_skips_entirely_when_ai_service_unavailable(monkeypatch):
+    monkeypatch.setattr(rss_service.ai_service, "available", MagicMock(return_value=False))
+    get_articles_mock = MagicMock()
+    monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", get_articles_mock)
+    update_mock = MagicMock()
+    monkeypatch.setattr(rss_service.db, "update_article_summary", update_mock)
+
+    result = rss_service.summarize_pending_articles()
+
+    assert result == 0
+    get_articles_mock.assert_not_called()
+    update_mock.assert_not_called()

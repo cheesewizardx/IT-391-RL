@@ -99,6 +99,15 @@ def store_articles_for_source(source):
 
 def summarize_pending_articles():
 
+    if not ai_service.available():
+        # Don't touch the queue at all - summarize() would otherwise return
+        # a canned "no API key configured" string as a normal (non-error)
+        # result, which gets written and permanently excluded from retry
+        #  Skipping means once the key is fixed, these articles get a real attempt instead of having
+        # already been burned.
+        print("AI service unavailable (no Gemini API key), skipping summarization run")
+        return 0
+
     articles = db.get_articles_needing_summary()
 
     summarized = 0

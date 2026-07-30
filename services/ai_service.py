@@ -66,12 +66,23 @@ class AIService:
             return "Summary unavailable."
 
     def summarize_url(self, url, fallback_text=None):
+        fetch_error = None
+
         try:
             text = self.get_article_text(url)
         except Exception as e:
-            if not fallback_text:
-                raise
-            print(f"Article fetch failed ({e}), falling back to RSS description")
+            print(f"Article fetch failed ({e})")
+            fetch_error = e
+            text = ""
+
+        # A successful fetch can still return no usable text (video-only pages,
+        # paywalls, pages with no <p> content) - treat that the same as a
+        # failed fetch and fall back rather than sending blank text to Gemini.
+        if not text or not text.strip():
+            if not fallback_text or not fallback_text.strip():
+                reason = f"fetch failed: {fetch_error}" if fetch_error else "fetched page had no usable text"
+                raise ValueError(f"No article text or fallback description available to summarize ({reason})")
+            print("No usable article text, falling back to RSS description")
             text = fallback_text
 
         return self.summarize(text)

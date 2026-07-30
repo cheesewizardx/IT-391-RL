@@ -80,3 +80,44 @@ def test_invalidate_removes_cached_entry():
     get_value(5)
 
     assert calls == [5, 5]
+
+
+def test_clear_all_removes_every_entry_regardless_of_args():
+    calls = []
+
+    @cache.ttl_cache(seconds=60)
+    def get_value(x):
+        calls.append(x)
+        return x * 2
+
+    get_value(1)
+    get_value(2)
+    get_value.clear_all()
+    get_value(1)
+    get_value(2)
+
+    assert calls == [1, 2, 1, 2]
+
+
+def test_clear_all_does_not_affect_other_functions_cache():
+    calls_a = []
+    calls_b = []
+
+    @cache.ttl_cache(seconds=60)
+    def get_a(x):
+        calls_a.append(x)
+        return x
+
+    @cache.ttl_cache(seconds=60)
+    def get_b(x):
+        calls_b.append(x)
+        return x
+
+    get_a(1)
+    get_b(1)
+    get_a.clear_all()
+    get_a(1)
+    get_b(1)
+
+    assert calls_a == [1, 1]
+    assert calls_b == [1]

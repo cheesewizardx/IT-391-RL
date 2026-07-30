@@ -44,7 +44,20 @@ def ttl_cache(seconds):
             with _lock:
                 _store.pop(_make_key(func, args, kwargs), None)
 
+        def clear_all():
+            """Remove every cached entry for this function, regardless of args.
+
+            For cases where a write affects results across many/unknown arg
+            combinations (e.g. a summary update affecting every cached article
+            listing, not just one user's), so there's no clean single key to
+            invalidate.
+            """
+            with _lock:
+                for key in [k for k in _store if k[0] is func]:
+                    del _store[key]
+
         wrapper.invalidate = invalidate
+        wrapper.clear_all = clear_all
         return wrapper
 
     return decorator
