@@ -241,7 +241,6 @@ def save_text_entry():
     except Exception as e:
         print(f"Error saving text entry: {e}")
         return jsonify({'error': 'An error occurred while saving text entry'}), 500
-
 # Logout route
 @app.route('/logout')
 @login_required
@@ -255,6 +254,52 @@ def summarize_task():
     count = rss_service.summarize_pending_articles()
     return jsonify({
         "summarized": count
+    })
+
+# Feedback route
+@app.route(
+    "/articles/<int:article_id>/feedback",
+    methods=["POST"]
+)
+@login_required
+def save_article_feedback(article_id):
+    data = request.get_json(silent=True) or {}
+
+    quality_rating = data.get("quality_rating")
+    reaction = data.get("reaction")
+
+    if quality_rating not in (
+        None,
+        "gold",
+        "trash"
+    ):
+        return jsonify({
+            "error": "Invalid quality rating"
+        }), 400
+
+    if reaction not in (
+        None,
+        "up",
+        "down"
+    ):
+        return jsonify({
+            "error": "Invalid reaction"
+        }), 400
+
+    success = db.save_article_feedback(
+        current_user.id,
+        article_id,
+        quality_rating=quality_rating,
+        reaction=reaction
+    )
+
+    if not success:
+        return jsonify({
+            "error": "Unable to save feedback"
+        }), 500
+
+    return jsonify({
+        "success": True
     })
 
 if __name__ == '__main__':

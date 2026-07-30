@@ -896,3 +896,62 @@ def get_articles_needing_summary():
 
     finally:
         db.close()
+
+
+def save_article_feedback(
+    user_id,
+    article_id,
+    quality_rating=None,
+    reaction=None
+):
+    """
+    Save or update a user's feedback for an article.
+    """
+
+    db = create_connection()
+
+    if not db:
+        return False
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO article_feedback (
+                    user_id,
+                    article_id,
+                    quality_rating,
+                    reaction
+                )
+                VALUES (%s, %s, %s, %s)
+
+                ON CONFLICT (user_id, article_id)
+                DO UPDATE SET
+                    quality_rating = COALESCE(
+                        EXCLUDED.quality_rating,
+                        article_feedback.quality_rating
+                    ),
+                    reaction = COALESCE(
+                        EXCLUDED.reaction,
+                        article_feedback.reaction
+                    ),
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    user_id,
+                    article_id,
+                    quality_rating,
+                    reaction
+                )
+            )
+
+            db.commit()
+            return True
+
+    except Exception as error:
+        print(f"Error saving article feedback: {error}")
+        db.rollback()
+        return False
+
+    finally:
+        db.close()

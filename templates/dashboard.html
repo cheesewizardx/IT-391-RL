@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tiny Local News App - Dashboard</title>
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>NoScrollNews - Dashboard</title>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -12,26 +18,32 @@
       padding: 0 16px;
       line-height: 1.5;
     }
+
     button {
       padding: 10px 14px;
       cursor: pointer;
       margin-bottom: 20px;
     }
+
     .card {
       border: 1px solid #ddd;
       border-radius: 8px;
       padding: 12px 16px;
       margin-bottom: 12px;
     }
+
     a {
       text-decoration: none;
     }
+
     a:hover {
       text-decoration: underline;
     }
+
     .muted {
       color: #666;
     }
+
     .header {
       display: flex;
       justify-content: space-between;
@@ -40,11 +52,13 @@
       padding-bottom: 15px;
       border-bottom: 1px solid #eee;
     }
+
     .user-info {
       display: flex;
       align-items: center;
       gap: 15px;
     }
+
     .logout-button {
       background-color: #e74c3c;
       color: white;
@@ -53,49 +67,60 @@
       border-radius: 4px;
       cursor: pointer;
     }
+
     .logout-button:hover {
       background-color: #c0392b;
     }
+
     .news-item {
       margin-bottom: 15px;
       padding-bottom: 15px;
       border-bottom: 1px solid #eee;
     }
+
     .news-title {
       color: #2c3e50;
       margin: 0 0 8px 0;
     }
+
     .news-link {
       color: #3498db;
       text-decoration: none;
     }
+
     .news-link:hover {
       text-decoration: underline;
     }
+
     .news-source {
       font-size: 0.85em;
       font-weight: bold;
       text-transform: uppercase;
     }
+
     .news-summary {
       margin: 8px 0;
     }
+
     .text-entry {
       background-color: #f8f9fa;
       padding: 15px;
       border-radius: 4px;
       margin-bottom: 10px;
     }
+
     .text-entry-title {
       color: #3498db;
       margin: 0 0 10px 0;
     }
+
     .add-text-form {
       background-color: #f8f9fa;
       padding: 20px;
       border-radius: 4px;
       margin-bottom: 30px;
     }
+
     .add-text-form input,
     .add-text-form textarea {
       width: 100%;
@@ -105,10 +130,12 @@
       border-radius: 4px;
       box-sizing: border-box;
     }
+
     .add-text-form textarea {
       height: 100px;
       resize: vertical;
     }
+
     .submit-button {
       background-color: #3498db;
       color: white;
@@ -117,87 +144,323 @@
       border-radius: 4px;
       cursor: pointer;
     }
+
     .submit-button:hover {
       background-color: #2980b9;
     }
 
     .error-message {
-        background-color: #fff3cd;
-        border: 1px solid #ffeeba;
-        color: #856404;
-        padding: 15px;
-        border-radius: 6px;
-        margin-bottom: 20px;
+      background-color: #fff3cd;
+      border: 1px solid #ffeeba;
+      color: #856404;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 20px;
     }
   </style>
 </head>
+
 <body>
+
   <div class="header">
-    <h1>Tiny Local News App</h1>
+    <h1>NoScrollNews</h1>
+
     <div class="user-info">
       <span>Welcome, {{ username }}!</span>
-      <a href="/settings" class="submit-button" style="margin-right: 10px;">Settings</a>
-      <a href="/logout" class="logout-button">Logout</a>
+
+      <a
+        href="{{ url_for('settings') }}"
+        class="submit-button"
+        style="margin-right: 10px;"
+      >
+        Settings
+      </a>
+
+      <a
+        href="{{ url_for('logout') }}"
+        class="logout-button"
+      >
+        Logout
+      </a>
     </div>
   </div>
 
   <div class="add-text-form">
     <h2>Add New Text Entry</h2>
+
     <form id="textForm">
-      <input type="text" id="textTitle" placeholder="Title" required>
-      <textarea id="textContent" placeholder="Enter your text here..." required></textarea>
-      <button type="submit" class="submit-button">Add Text</button>
+      <input
+        type="text"
+        id="textTitle"
+        placeholder="Title"
+        required
+      >
+
+      <textarea
+        id="textContent"
+        placeholder="Enter your text here..."
+        required
+      ></textarea>
+
+      <button
+        type="submit"
+        class="submit-button"
+      >
+        Add Text
+      </button>
     </form>
   </div>
 
-<h2>Personalized News Feed</h2>
+  <h2>Personalized News Feed</h2>
 
-{% if error_message %}
-<div class="card">
-  <p class="muted">{{ error_message }}</p>
-</div>
-{% endif %}
-
-{% if news %}
-  {% for item in news %}
-  <div class="news-item">
-    <span class="muted news-source">{{ item.source_name }}</span>
-    <h3 class="news-title">{{ item.title }}</h3>
-    <p class="news-summary">{{ item.summary }}</p>
-    <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
-  </div>
-  {% endfor %}
-{% else %}
-  {% if not error_message %}
-  <div class="card">
-    <p class="muted">No personalized news articles available yet.</p>
-  </div>
+  {% if error_message %}
+    <div class="card">
+      <p class="muted">
+        {{ error_message }}
+      </p>
+    </div>
   {% endif %}
-{% endif %}
+
+  {% if news %}
+
+    {% for item in news %}
+
+      <div class="news-item">
+
+        <span class="muted news-source">
+          {{ item.source_name }}
+        </span>
+
+        <h3 class="news-title">
+          {{ item.title }}
+        </h3>
+
+        {% if item.summary
+              and item.summary != "Loading..."
+              and item.summary != "Summary unavailable." %}
+
+          <p class="news-summary">
+            {{ item.summary }}
+          </p>
+
+        {% else %}
+
+          <p class="news-summary muted">
+            AI summary is being prepared...
+          </p>
+
+        {% endif %}
+
+        <a
+          href="{{ item.link }}"
+          class="news-link"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Read more...
+        </a>
+
+        <div data-article-id="{{ item.id }}">
+
+          <p>
+            <strong>Rate this article:</strong>
+          </p>
+
+          <div>
+            <span>Article quality:</span>
+
+            <button
+              type="button"
+              onclick="sendFeedback(
+                {{ item.id }},
+                'quality_rating',
+                'gold'
+              )"
+            >
+              ⭐
+            </button>
+
+            <button
+              type="button"
+              onclick="sendFeedback(
+                {{ item.id }},
+                'quality_rating',
+                'trash'
+              )"
+            >
+              🗑️
+            </button>
+          </div>
+
+          <div>
+            <span>Your reaction:</span>
+
+            <button
+              type="button"
+              onclick="sendFeedback(
+                {{ item.id }},
+                'reaction',
+                'up'
+              )"
+            >
+              👍
+            </button>
+
+            <button
+              type="button"
+              onclick="sendFeedback(
+                {{ item.id }},
+                'reaction',
+                'down'
+              )"
+            >
+              👎
+            </button>
+          </div>
+
+          <div
+            id="feedback-message-{{ item.id }}"
+            class="muted"
+          ></div>
+
+        </div>
+
+      </div>
+
+    {% endfor %}
+
+  {% else %}
+
+    {% if not error_message %}
+      <div class="card">
+        <p class="muted">
+          No personalized news articles available yet.
+        </p>
+      </div>
+    {% endif %}
+
+  {% endif %}
 
   <h2>Your Text Entries</h2>
-  {% for entry in text_entries %}
-  <div class="text-entry">
-    <h3 class="text-entry-title">{{ entry.title }}</h3>
-    <p>{{ entry.content }}</p>
-  </div>
-  {% endfor %}
+
+  {% if text_entries %}
+
+    {% for entry in text_entries %}
+
+      <div class="text-entry">
+
+        <h3 class="text-entry-title">
+          {{ entry.title }}
+        </h3>
+
+        <p>
+          {{ entry.content }}
+        </p>
+
+      </div>
+
+    {% endfor %}
+
+  {% else %}
+
+    <div class="card">
+      <p class="muted">
+        No text entries have been saved yet.
+      </p>
+    </div>
+
+  {% endif %}
 
   <script>
-    document.getElementById('textForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
+    document
+      .getElementById("textForm")
+      .addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-      const title = document.getElementById('textTitle').value;
-      const content = document.getElementById('textContent').value;
+        const title = document
+          .getElementById("textTitle")
+          .value;
 
-      // In a real app, you would send this data to your backend
-      console.log('Adding text entry:', {title, content});
+        const content = document
+          .getElementById("textContent")
+          .value;
 
-      // Reset form
-      document.getElementById('textForm').reset();
+        console.log("Adding text entry:", {
+          title: title,
+          content: content
+        });
 
-      alert('Text entry added successfully!');
-    });
+        document
+          .getElementById("textForm")
+          .reset();
+
+        alert("Text entry added successfully!");
+      });
+
+
+    async function sendFeedback(
+      articleId,
+      feedbackType,
+      feedbackValue
+    ) {
+      const payload = {};
+
+      payload[feedbackType] = feedbackValue;
+
+      const messageElement = document.getElementById(
+        `feedback-message-${articleId}`
+      );
+
+      messageElement.textContent = "Saving feedback...";
+
+      try {
+        const response = await fetch(
+          `/articles/${articleId}/feedback`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+          }
+        );
+
+        const responseText = await response.text();
+
+        let data = {};
+
+        try {
+          data = JSON.parse(responseText);
+        } catch (error) {
+          console.error(
+            "Server returned a non-JSON response:",
+            responseText
+          );
+        }
+
+        if (response.ok) {
+          messageElement.textContent =
+            "Feedback saved successfully.";
+        } else {
+          messageElement.textContent =
+            data.error ||
+            `Unable to save feedback (${response.status}).`;
+
+          console.error(
+            "Feedback request failed:",
+            response.status,
+            responseText
+          );
+        }
+
+      } catch (error) {
+        console.error("Feedback error:", error);
+
+        messageElement.textContent =
+          "Unable to connect to the server.";
+      }
+    }
   </script>
+
 </body>
 </html>
