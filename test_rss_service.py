@@ -82,7 +82,24 @@ def test_summarize_pending_articles_skips_failures_but_counts_successes(monkeypa
     result = rss_service.summarize_pending_articles()
 
     assert result == 1
-    assert update_mock.call_count == 1
+    assert update_mock.call_count == 2
+
+
+def test_summarize_pending_articles_marks_permanent_failures_as_unavailable(monkeypatch):
+    articles = [
+        {"id": 1, "link": "https://example.com/blocked", "description": None},
+    ]
+    monkeypatch.setattr(rss_service.db, "get_articles_needing_summary", MagicMock(return_value=articles))
+    monkeypatch.setattr(
+        rss_service.ai_service, "summarize_url", MagicMock(side_effect=Exception("404 Client Error"))
+    )
+    update_mock = MagicMock()
+    monkeypatch.setattr(rss_service.db, "update_article_summary", update_mock)
+
+    result = rss_service.summarize_pending_articles()
+
+    assert result == 0
+    update_mock.assert_called_once_with(1, "Summary Unavailable")
 
 
 def test_summarize_pending_articles_passes_description_as_fallback(monkeypatch):

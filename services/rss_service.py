@@ -119,5 +119,9 @@ def summarize_pending_articles():
 
         except Exception as e:
             print(f"Summary failed: {e}")
+            # Mark it done (non-retryable) so this article stops being
+            # reselected by get_articles_needing_summary's char_length < 12
+            # filter every run, starving everything behind it in the queue.
+            db.update_article_summary(article["id"], "Summary Unavailable")
 
     return summarized
