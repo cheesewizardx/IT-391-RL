@@ -1,450 +1,661 @@
-<!-- This would be an enhanced settings.html with source management -->
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>User Settings - Tiny Local News App</title>
+  <title>Settings - WebBrief</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 0 16px;
-      line-height: 1.5;
-      background-color: #f9fbff;
+    :root {
+      --red: #cc0000;
+      --dark-red: #a80000;
+      --light-red: #fbeaea;
+      --black: #151515;
+      --dark-gray: #333333;
+      --gray: #666666;
+      --light-gray: #f4f4f4;
+      --border-gray: #e3e3e3;
+      --white: #ffffff;
+      --success: #1f7a3f;
+      --success-bg: #eaf7ef;
+      --error: #9b1c1c;
+      --error-bg: #fcecec;
     }
 
-    .header {
+    * {
+      box-sizing: border-box;
+    }
+
+    body[data-theme="dark"] {
+      --black: #f5f5f5;
+      --dark-gray: #e1e1e1;
+      --gray: #b8b8b8;
+      --light-gray: #171717;
+      --border-gray: #3a3a3a;
+      --white: #242424;
+      --light-red: #3a2020;
+      --success: #8dd9a8;
+      --success-bg: #193323;
+      --error: #ffabab;
+      --error-bg: #3b2020;
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      color: var(--dark-gray);
+      background: var(--light-gray);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.5;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .site-header {
+      background: var(--white);
+      border-top: 6px solid var(--red);
+      border-bottom: 1px solid var(--border-gray);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .header-content {
+      max-width: 1100px;
+      min-height: 76px;
+      margin: 0 auto;
+      padding: 0 24px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 30px;
-      padding-bottom: 15px;
-      border-bottom: 1px solid #eee;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--black);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      text-decoration: none;
+    }
+
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      background: var(--red);
+      border-radius: 10px;
+      font-size: 20px;
+      box-shadow: 0 6px 14px rgba(204, 0, 0, 0.22);
+    }
+
+    .logo-accent {
+      color: var(--red);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .username {
+      color: var(--gray);
+      font-size: 14px;
+    }
+
+    .button,
+    button {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 7px;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .button-primary {
+      color: #ffffff;
+      background: var(--red);
+    }
+
+    .button-primary:hover {
+      background: var(--dark-red);
+      transform: translateY(-1px);
+    }
+
+    .button-secondary {
+      color: var(--dark-gray);
+      background: var(--light-gray);
+      border: 1px solid var(--border-gray);
+    }
+
+    .button-secondary:hover {
+      color: var(--red);
+      background: var(--light-red);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 44px 24px 64px;
+    }
+
+    .page-heading {
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--red);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .page-heading h1 {
+      margin: 0 0 8px;
+      color: var(--black);
+      font-size: clamp(32px, 5vw, 46px);
+      letter-spacing: -1.3px;
+      line-height: 1.1;
+    }
+
+    .page-heading p {
+      max-width: 650px;
+      margin: 0;
+      color: var(--gray);
+      font-size: 17px;
+    }
+
+    .notice {
+      margin-bottom: 22px;
+      padding: 13px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+
+    .notice-success {
+      color: var(--success);
+      background: var(--success-bg);
+      border: 1px solid var(--success);
+    }
+
+    .notice-error {
+      color: var(--error);
+      background: var(--error-bg);
+      border: 1px solid var(--error);
     }
 
     .settings-card {
-      background: white;
-      border: 1px solid #ddd;
-      border-radius: 10px;
-      padding: 24px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
-      margin-bottom: 30px;
+      margin-bottom: 26px;
+      padding: 26px;
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-top: 5px solid var(--red);
+      border-radius: 12px;
+      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.06);
     }
 
-    .settings-card h1 {
-      margin-bottom: 20px;
-      color: #2c3e50;
+    .card-heading {
+      margin-bottom: 22px;
+    }
+
+    .card-heading h2 {
+      margin: 0 0 6px;
+      color: var(--black);
+      font-size: 24px;
+    }
+
+    .card-heading p {
+      margin: 0;
+      color: var(--gray);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
     }
 
     .form-group {
-      margin-bottom: 18px;
+      min-width: 0;
     }
 
-    .form-group label {
+    .form-group-wide {
+      grid-column: 1 / -1;
+    }
+
+    .form-group label,
+    .field-label {
       display: block;
-      margin-bottom: 8px;
-      font-weight: bold;
-      color: #34495e;
+      margin-bottom: 7px;
+      color: var(--dark-gray);
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .form-group input,
     .form-group select {
       width: 100%;
-      padding: 12px;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 15px;
-      box-sizing: border-box;
+      min-height: 44px;
+      padding: 10px 12px;
+      color: var(--dark-gray);
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-radius: 7px;
+      font: inherit;
     }
 
     .form-group input:focus,
     .form-group select:focus {
       outline: none;
-      border-color: #3498db;
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px var(--light-red);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-gray);
+      border-radius: 7px;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      min-height: 18px;
+      margin: 0;
+      accent-color: var(--red);
+    }
+
+    .checkbox-row label {
+      margin: 0;
+      cursor: pointer;
     }
 
     .settings-actions {
       display: flex;
-      align-items: center;
-      gap: 12px;
       flex-wrap: wrap;
-      margin-top: 20px;
+      gap: 10px;
+      margin-top: 24px;
     }
 
-    .submit-button,
-    .secondary-button {
-      padding: 12px 20px;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 15px;
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
     }
 
-    .submit-button {
-      background-color: #3498db;
-      color: white;
+    .source-column h3 {
+      margin: 0 0 12px;
+      color: var(--black);
+      font-size: 18px;
     }
 
-    .submit-button:hover {
-      background-color: #2980b9;
-    }
-
-    .secondary-button {
-      background-color: #ecf0f1;
-      color: #2c3e50;
-    }
-
-    .secondary-button:hover {
-      background-color: #dfe4ea;
-    }
-
-    .message {
-      margin-top: 18px;
-      color: #2c3e50;
+    .source-list {
+      display: grid;
+      gap: 10px;
     }
 
     .source-item {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      padding: 12px;
-      border: 1px solid #eee;
-      border-radius: 6px;
-      margin-bottom: 10px;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 0;
+      padding: 14px;
+      background: var(--light-gray);
+      border: 1px solid var(--border-gray);
+      border-radius: 9px;
+    }
+
+    .source-details {
+      min-width: 0;
     }
 
     .source-name {
-      font-weight: bold;
+      display: block;
+      margin-bottom: 3px;
+      color: var(--black);
+      font-weight: 800;
     }
 
-    .source-actions {
-      display: flex;
-      gap: 8px;
+    .source-url {
+      display: block;
+      overflow: hidden;
+      color: var(--gray);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .delete-button {
-      background-color: #e74c3c;
-      color: white;
-      border: none;
-      padding: 6px 12px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-
-    .delete-button:hover {
-      background-color: #c0392b;
-    }
-
-    .add-source-form {
-      margin-top: 20px;
-      padding: 15px;
-      background-color: #f8f9fa;
-      border-radius: 6px;
+    .source-url:hover {
+      color: var(--red);
     }
 
     .subscription-button {
-      width: 120px;
+      min-width: 112px;
+      min-height: 38px;
       padding: 8px 12px;
-      border-radius: 5px;
-      border: none;
-      cursor: pointer;
-      font-weight: bold;
+      flex-shrink: 0;
+      font-size: 13px;
     }
 
     .subscribed-button {
-      background-color: #27ae60;
-      color: white;
+      color: #ffffff;
+      background: var(--red);
     }
 
     .subscribed-button:hover {
-      background-color: #e74c3c;
+      background: var(--dark-red);
     }
-
-    .subscribed-button:hover::after {
-      content: "Unsubscribe";
-    }
-
-    .subscribed-button:hover {
-      font-size: 0;
-    }
-
-    .subscribed-button:hover::after {
-      font-size: 14px;
-    }
-
 
     .unsubscribed-button {
-      background-color: #ecf0f1;
-      color: #2c3e50;
+      color: var(--red);
+      background: var(--light-red);
+      border: 1px solid rgba(204, 0, 0, 0.25);
     }
 
     .unsubscribed-button:hover {
-      background-color: #3498db;
-      color: white;
+      color: #ffffff;
+      background: var(--red);
     }
 
-    .unsubscribed-button:hover::after {
-      content: "Subscribe";
+    .subscription-button:disabled {
+      cursor: wait;
+      opacity: 0.65;
     }
 
-    .unsubscribed-button:hover {
-      font-size: 0;
+    .empty-state,
+    .source-status {
+      margin: 0;
+      padding: 14px;
+      color: var(--gray);
+      background: var(--light-gray);
+      border: 1px dashed var(--border-gray);
+      border-radius: 8px;
     }
 
-    .unsubscribed-button:hover::after {
-      font-size: 14px;
+    .source-status-error {
+      color: var(--error);
+      background: var(--error-bg);
+      border-style: solid;
+      border-color: var(--error);
+    }
+
+    @media (max-width: 760px) {
+      .header-content,
+      .header-actions {
+        align-items: flex-start;
+      }
+
+      .header-content {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        flex-direction: column;
+      }
+
+      .header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .form-grid,
+      .source-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      main {
+        padding: 32px 16px 48px;
+      }
+
+      .settings-card {
+        padding: 20px;
+      }
+
+      .username {
+        display: none;
+      }
+
+      .source-item {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .subscription-button {
+        width: 100%;
+      }
     }
   </style>
 </head>
-<body>
-  <div class="header">
-    <div>
-      <h1>User Settings</h1>
-      <p>Update your account details and preferences.</p>
+<body data-theme="{{ profile.theme or 'light' }}">
+  <header class="site-header">
+    <div class="header-content">
+      <a class="logo" href="{{ url_for('dashboard') }}">
+        <span class="logo-mark">W</span>
+        <span>Web<span class="logo-accent">Brief</span></span>
+      </a>
+      <div class="header-actions">
+        <span class="username">Signed in as {{ username }}</span>
+        <a href="{{ url_for('dashboard') }}" class="button button-secondary">Back to Dashboard</a>
+      </div>
     </div>
-    <div>
-      <a href="/dashboard" class="secondary-button">Back to Dashboard</a>
+  </header>
+
+  <main>
+    <div class="page-heading">
+      <span class="eyebrow">Account preferences</span>
+      <h1>Settings</h1>
+      <p>Manage your profile, display preferences, notification schedule, and personalized news sources.</p>
     </div>
-  </div>
 
-  <div class="settings-card">
-    <h2>User Profile Settings</h2>
-    <p>Update your account details and preferences.</p>
-    <form id="settingsForm">
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" value="{{ profile.email or '' }}">
+    {% if saved %}
+      <div class="notice notice-success" role="status">Your settings were saved successfully.</div>
+    {% endif %}
+    {% if error %}
+      <div class="notice notice-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="settings-card" aria-labelledby="profile-heading">
+      <div class="card-heading">
+        <h2 id="profile-heading">Profile and preferences</h2>
+        <p>Changes are saved to your account and your selected theme is applied across your dashboard.</p>
       </div>
 
-      <div class="form-group">
-        <label for="first_name">First Name</label>
-        <input type="text" id="first_name" name="first_name" value="{{ profile.first_name or '' }}">
+      <form id="settingsForm" method="post" action="{{ url_for('update_settings') }}">
+        <div class="form-grid">
+          <div class="form-group form-group-wide">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" value="{{ profile.email or '' }}" autocomplete="email">
+          </div>
+
+          <div class="form-group">
+            <label for="first_name">First name</label>
+            <input type="text" id="first_name" name="first_name" value="{{ profile.first_name or '' }}" autocomplete="given-name">
+          </div>
+
+          <div class="form-group">
+            <label for="last_name">Last name</label>
+            <input type="text" id="last_name" name="last_name" value="{{ profile.last_name or '' }}" autocomplete="family-name">
+          </div>
+
+          <div class="form-group">
+            <label for="theme">Theme</label>
+            <select id="theme" name="theme">
+              <option value="light" {% if profile.theme == 'light' or not profile.theme %}selected{% endif %}>Light</option>
+              <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>Dark</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="digest_hours">Notification schedule</label>
+            <select id="digest_hours" name="digest_hours">
+              <option value="24" {% if profile.digest_hours == 24 %}selected{% endif %}>Daily</option>
+              <option value="48" {% if profile.digest_hours == 48 %}selected{% endif %}>Every two days</option>
+              <option value="168" {% if profile.digest_hours == 168 %}selected{% endif %}>Weekly</option>
+            </select>
+          </div>
+
+          <div class="form-group form-group-wide">
+            <span class="field-label">Notifications</span>
+            <div class="checkbox-row">
+              <input type="checkbox" id="notifications_enabled" name="notifications_enabled" {% if profile.notifications_enabled %}checked{% endif %}>
+              <label for="notifications_enabled">Enable email notifications</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-actions">
+          <button type="submit" class="button-primary">Save Settings</button>
+          <a href="{{ url_for('dashboard') }}" class="button button-secondary">Cancel</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="settings-card" aria-labelledby="sources-heading">
+      <div class="card-heading">
+        <h2 id="sources-heading">News sources</h2>
+        <p>Choose the publishers included in your personalized dashboard.</p>
       </div>
 
-      <div class="form-group">
-        <label for="last_name">Last Name</label>
-        <input type="text" id="last_name" name="last_name" value="{{ profile.last_name or '' }}">
+      <div id="source-status" class="source-status" role="status">Loading sources...</div>
+      <div class="source-grid" id="source-grid" hidden>
+        <div class="source-column">
+          <h3>Your subscriptions</h3>
+          <div id="subscribed-sources" class="source-list"></div>
+        </div>
+        <div class="source-column">
+          <h3>Available sources</h3>
+          <div id="available-sources" class="source-list"></div>
+        </div>
       </div>
-
-      <div class="form-group">
-        <label for="theme">Theme</label>
-        <select id="theme" name="theme">
-          <option value="light" {% if (profile.theme == 'light' or not profile.theme) %}selected{% endif %}>Light</option>
-          <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>Dark</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label for="digest_hours">Digest Hours</label>
-        <select id="digest_hours" name="digest_hours">
-          <option value="24" {% if profile.digest_hours == 24 %}selected{% endif %}>Every 24 hours</option>
-          <option value="48" {% if profile.digest_hours == 48 %}selected{% endif %}>Every 48 hours</option>
-          <option value="168" {% if profile.digest_hours == 168 %}selected{% endif %}>Weekly</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>
-          <input type="checkbox" id="notifications_enabled" name="notifications_enabled" {% if profile.notifications_enabled %}checked{% endif %}>
-          Enable email notifications
-        </label>
-      </div>
-
-      <div class="settings-actions">
-        <button type="submit" class="submit-button">Save Profile Settings</button>
-        <a href="/dashboard" class="secondary-button">Cancel</a>
-      </div>
-
-      <div id="profile-message" class="message"></div>
-    </form>
-  </div>
-
-<div class="settings-card">
-  <h2>News Source Management</h2>
-  <p>Choose which sources appear in your personalized feed and add your own RSS or Atom feed.</p>
-
-  <div class="add-source-form" style="border: 2px solid #dbeafe; background: #f8fbff;">
-    <h3 style="margin-top: 0;">Add a custom source</h3>
-    <p style="margin-top: 0;">Paste a feed URL and a display name. It will be added to your source list immediately.</p>
-    <div class="form-group">
-      <label for="sourceName">Source Name</label>
-      <input type="text" id="sourceName" placeholder="Example News">
-    </div>
-    <div class="form-group">
-      <label for="sourceUrl">RSS / Atom URL</label>
-      <input type="text" id="sourceUrl" placeholder="https://example.com/feed.xml">
-    </div>
-    <button class="submit-button" onclick="addCustomSource()">Add Source</button>
-    <div id="source-message" class="message"></div>
-  </div>
-
-  <div style="margin-top: 24px;">
-    <h3>Your Subscribed Sources</h3>
-    <div id="subscribed-sources">Loading...</div>
-  </div>
-
-  <div style="margin-top: 24px;">
-    <h3>Available Sources</h3>
-    <div id="available-sources">Loading...</div>
-  </div>
-</div>
+    </section>
+  </main>
 
   <script>
-    // Load sources when page loads
-    document.addEventListener('DOMContentLoaded', function() {
-        loadSources();
-    });
+    function createEmptyState(message) {
+      const element = document.createElement('p');
+      element.className = 'empty-state';
+      element.textContent = message;
+      return element;
+    }
 
+    function createSourceItem(source, subscribed) {
+      const item = document.createElement('div');
+      item.className = 'source-item';
+
+      const details = document.createElement('div');
+      details.className = 'source-details';
+
+      const name = document.createElement('span');
+      name.className = 'source-name';
+      name.textContent = source.name;
+      details.appendChild(name);
+
+      if (source.url) {
+        const link = document.createElement('a');
+        link.className = 'source-url';
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = source.url;
+        details.appendChild(link);
+      }
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `subscription-button ${subscribed ? 'subscribed-button' : 'unsubscribed-button'}`;
+      button.textContent = subscribed ? 'Unsubscribe' : 'Subscribe';
+      button.addEventListener('click', () => toggleSubscription(source.id, button));
+
+      item.append(details, button);
+      return item;
+    }
+
+    function displaySources(containerId, sources, subscribed) {
+      const container = document.getElementById(containerId);
+      container.replaceChildren();
+
+      if (!sources.length) {
+        container.appendChild(createEmptyState(
+          subscribed ? 'You have no subscribed sources.' : 'No additional sources are available.'
+        ));
+        return;
+      }
+
+      sources.forEach(source => {
+        container.appendChild(createSourceItem(source, subscribed));
+      });
+    }
 
     async function loadSources() {
-        try {
-            const response = await fetch('/sources');
-            const data = await response.json();
+      const status = document.getElementById('source-status');
+      const grid = document.getElementById('source-grid');
 
-            displaySubscribedSources(data.subscribed);
-            displayAvailableSources(data.available);
+      status.hidden = false;
+      status.className = 'source-status';
+      status.textContent = 'Loading sources...';
+      grid.hidden = true;
 
-        } catch(error) {
-            console.error("Error loading sources:", error);
+      try {
+        const response = await fetch('{{ url_for("get_sources") }}');
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Unable to load sources.');
         }
+
+        displaySources('subscribed-sources', data.subscribed || [], true);
+        displaySources('available-sources', data.available || [], false);
+        status.hidden = true;
+        grid.hidden = false;
+      } catch (error) {
+        status.className = 'source-status source-status-error';
+        status.textContent = error.message;
+      }
     }
 
+    async function toggleSubscription(sourceId, button) {
+      button.disabled = true;
+      const originalText = button.textContent;
+      button.textContent = 'Updating...';
 
-    function displaySubscribedSources(sources) {
+      try {
+        const response = await fetch(`/sources/${sourceId}/toggle`, {
+          method: 'POST'
+        });
+        const data = await response.json();
 
-        const container = document.getElementById('subscribed-sources');
-
-        if (!sources.length) {
-            container.innerHTML = "<p>No subscribed sources.</p>";
-            return;
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Unable to update subscription.');
         }
 
-
-        container.innerHTML = sources.map(source => `
-            <div class="source-item">
-
-                <div>
-                    <span class="source-name">
-                        ${source.name}
-                    </span>
-                    <br>
-                    <a href="${source.url}" target="_blank">
-                        ${source.url}
-                    </a>
-                </div>
-
-                <button
-                    class="subscription-button subscribed-button"
-                    onclick="toggleSubscription(${source.id})">
-                    Subscribed
-                </button>
-
-            </div>
-        `).join('');
+        await loadSources();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = originalText;
+        alert(error.message);
+      }
     }
 
-
-
-    function displayAvailableSources(sources) {
-
-        const container = document.getElementById('available-sources');
-
-        if (!sources.length) {
-            container.innerHTML = "<p>No more sources available.</p>";
-            return;
-        }
-
-
-        container.innerHTML = sources.map(source => `
-            <div class="source-item">
-
-                <div>
-                    <span class="source-name">
-                        ${source.name}
-                    </span>
-                    <br>
-                    <a href="${source.url}" target="_blank">
-                        ${source.url}
-                    </a>
-                </div>
-
-
-                <button
-                    class="subscription-button unsubscribed-button"
-                    onclick="toggleSubscription(${source.id})">
-                    Unsubscribed
-                </button>
-
-            </div>
-        `).join('');
-    }
-
-
-
-    async function toggleSubscription(sourceId) {
-
-        try {
-
-            const response = await fetch(
-                `/sources/${sourceId}/toggle`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    }
-                }
-            );
-
-
-            if(response.ok) {
-                loadSources();
-            }
-            else {
-                alert("Unable to update subscription.");
-            }
-
-        } catch(error) {
-
-            console.error(error);
-            alert("Error updating subscription.");
-
-        }
-    }
-
-    async function addCustomSource() {
-        const name = document.getElementById('sourceName').value.trim();
-        const url = document.getElementById('sourceUrl').value.trim();
-        const message = document.getElementById('source-message');
-
-        if (!name || !url) {
-            message.textContent = 'Please enter both a name and a feed URL.';
-            return;
-        }
-
-        try {
-            const response = await fetch('/sources/add', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, url })
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                message.textContent = 'Source added successfully.';
-                document.getElementById('sourceName').value = '';
-                document.getElementById('sourceUrl').value = '';
-                loadSources();
-            } else {
-                message.textContent = data.error || 'Unable to add source.';
-            }
-        } catch (error) {
-            console.error(error);
-            message.textContent = 'Error adding source.';
-        }
-    }
+    loadSources();
   </script>
 </body>
 </html>

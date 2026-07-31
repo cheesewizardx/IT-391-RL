@@ -3,7 +3,6 @@ from datetime import timezone
 import os
 
 import psycopg
-from cache import ttl_cache
 
 def create_connection():
     """Create a database connection"""
@@ -249,10 +248,11 @@ def insert_source(name: str, url: str = None, category: str = None, description:
     except psycopg.IntegrityError:
         db.rollback()
         print("Source already exists")
-        # Return the existing source's ID
-        cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
-        result = cursor.fetchone()
-        return result[0] if result else 0
+        # Return the existing source's ID using a fresh cursor.
+        with db.cursor() as cursor:
+            cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
+            result = cursor.fetchone()
+            return result[0] if result else 0
     except Exception as e:
         print(f"The error '{e}' occurred")
         if db:
@@ -263,7 +263,6 @@ def insert_source(name: str, url: str = None, category: str = None, description:
             db.close()
 
 
-@ttl_cache(seconds=10)
 def get_all_sources() -> list:
     """Retrieves all news sources from the database"""
     db = create_connection()
@@ -455,7 +454,7 @@ def insert_article(source_id, title, link, summary, published_at, description=No
 
     except Exception as e:
         print(f"Error inserting article: {e}")
-        return None
+        raise
 
 def get_articles_by_source(source_id, limit=10):
     """Get recent articles from a specific source"""
@@ -474,7 +473,6 @@ def get_articles_by_source(source_id, limit=10):
         print(f"Error getting articles by source: {e}")
         return []
 
-@ttl_cache(seconds=3600)
 def get_all_articles(limit=20):
     """Get recent articles from all sources for the dashboard"""
     try:
@@ -533,12 +531,14 @@ def update_article_summary(article_id, summary):
 def get_db_connection():
     return create_connection()
 
-@ttl_cache(seconds=10)
 def get_sources_for_user(user_id):
     db = create_connection()
 
     if not db:
-        return None
+        return {
+            "subscribed": [],
+            "available": []
+        }
 
     try:
         with db.cursor() as cur:
@@ -591,7 +591,10 @@ def get_sources_for_user(user_id):
     except Exception as e:
         print(e)
 
-        return None
+        return {
+            "subscribed": [],
+            "available": []
+        }
 
     finally:
         db.close()
@@ -615,7 +618,6 @@ def toggle_user_source_subscription(user_id, source_id):
                     WHERE user_id = %s AND source_id = %s
                 """, (user_id, source_id))
                 conn.commit()
-                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": False
@@ -627,7 +629,6 @@ def toggle_user_source_subscription(user_id, source_id):
                     VALUES (%s, %s)
                 """, (user_id, source_id))
                 conn.commit()
-                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": True

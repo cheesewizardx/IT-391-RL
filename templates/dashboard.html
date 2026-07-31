@@ -21,6 +21,16 @@
       box-sizing: border-box;
     }
 
+    body[data-theme="dark"] {
+      --black: #f5f5f5;
+      --dark-gray: #e1e1e1;
+      --gray: #b8b8b8;
+      --light-gray: #171717;
+      --border-gray: #3a3a3a;
+      --white: #242424;
+      color-scheme: dark;
+    }
+
     body {
       font-family: Arial, sans-serif;
       max-width: 1200px;
@@ -36,10 +46,11 @@
       margin-bottom: 20px;
     }
     .card {
-      border: 1px solid #ddd;
-      border-radius: 8px;
       padding: 12px 16px;
       margin-bottom: 12px;
+      background: var(--white);
+      border: 1px solid var(--border-gray);
+      border-radius: 8px;
     }
     a {
       text-decoration: none;
@@ -48,7 +59,7 @@
       text-decoration: underline;
     }
     .muted {
-      color: #666;
+      color: var(--gray);
     }
     .header {
       display: flex;
@@ -87,7 +98,7 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
     .news-title {
-      color: #2c3e50;
+      color: var(--black);
       margin: 0 0 8px 0;
     }
     .news-link {
@@ -115,35 +126,7 @@
     .news-summary {
       margin: 8px 0;
     }
-    .text-entry {
-      background-color: #f8f9fa;
-      padding: 15px;
-      border-radius: 4px;
-      margin-bottom: 10px;
-    }
-    .text-entry-title {
-      color: #3498db;
-      margin: 0 0 10px 0;
-    }
-    .add-text-form {
-      background-color: #f8f9fa;
-      padding: 20px;
-      border-radius: 4px;
-      margin-bottom: 30px;
-    }
-    .add-text-form input,
-    .add-text-form textarea {
-      width: 100%;
-      padding: 10px;
-      margin-bottom: 10px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      box-sizing: border-box;
-    }
-    .add-text-form textarea {
-      height: 100px;
-      resize: vertical;
-    }
+
     .submit-button {
       background-color: var(--red);
       color: white;
@@ -297,7 +280,7 @@
     }
   </style>
 </head>
-<body>
+<body data-theme="{{ theme }}">
   <div class="header">
     <h1>Tiny Local News App</h1>
     <div class="user-info">
