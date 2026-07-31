@@ -729,7 +729,7 @@ def retrieve_user_profile_by_id(user_id):
         if db:
             db.close()
 
-def get_articles_for_user (user_id, limit=20):
+def get_articles_for_user(user_id, limit=20):
     """Fetches articles for a user based on their subscribed sources"""
     db = create_connection()
 
@@ -742,6 +742,7 @@ def get_articles_for_user (user_id, limit=20):
             cursor.execute("""
                 SELECT source_id FROM user_sources WHERE user_id = %s
             """, [user_id])
+
             source_ids = [row[0] for row in cursor.fetchall()]
 
             if not source_ids:
@@ -749,11 +750,52 @@ def get_articles_for_user (user_id, limit=20):
 
             # Fetch articles from the subscribed sources
             cursor.execute("""
-                SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
+                SELECT
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+                    s.name AS source_name,
+
+                    COUNT(*) FILTER (
+                        WHERE af.quality_rating = 'gold'
+                    ) AS gold_count,
+
+                    COUNT(*) FILTER (
+                        WHERE af.quality_rating = 'trash'
+                    ) AS trash_count,
+
+                    COUNT(*) FILTER (
+                        WHERE af.reaction = 'up'
+                    ) AS up_count,
+
+                    COUNT(*) FILTER (
+                        WHERE af.reaction = 'down'
+                    ) AS down_count
+
                 FROM articles a
-                JOIN sources s ON a.source_id = s.id
+
+                JOIN sources s
+                    ON a.source_id = s.id
+
+                LEFT JOIN article_feedback af
+                    ON af.article_id = a.id
+
                 WHERE a.source_id = ANY(%s)
+
+                GROUP BY
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+                    s.name
+
                 ORDER BY a.published_at DESC
+
                 LIMIT %s
             """, (source_ids, limit))
 
@@ -765,7 +807,11 @@ def get_articles_for_user (user_id, limit=20):
                     'link': row[3],
                     'summary': row[4],
                     'published_at': row[5],
-                    'source_name': row[6]
+                    'source_name': row[6],
+                    'gold_count': row[7],
+                    'trash_count': row[8],
+                    'up_count': row[9],
+                    'down_count': row[10]
                 }
                 for row in cursor.fetchall()
             ]
@@ -775,10 +821,10 @@ def get_articles_for_user (user_id, limit=20):
     except Exception as e:
         print(f"Error fetching articles for user: {e}")
         return []
+
     finally:
         if db:
             db.close()
-
 
 def get_stale_sources_for_user(user_id, stale_minutes=60):
     """
@@ -955,3 +1001,4 @@ def save_article_feedback(
 
     finally:
         db.close()
+

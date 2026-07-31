@@ -318,6 +318,18 @@
             </button>
           </div>
 
+          <div>
+            <strong>Article ratings:</strong>
+            <span>⭐ {{ item.gold_count }}</span>
+            <span>🗑️ {{ item.trash_count }}</span>
+          </div>
+
+          <div>
+            <strong>User reactions:</strong>
+            <span>👍 {{ item.up_count }}</span>
+            <span>👎 {{ item.down_count }}</span>
+          </div>
+
           <div
             id="feedback-message-{{ item.id }}"
             class="muted"
@@ -441,6 +453,10 @@
         if (response.ok) {
           messageElement.textContent =
             "Feedback saved successfully.";
+
+          setTimeout(function() {
+            window.location.reload();
+          }, 500);
         } else {
           messageElement.textContent =
             data.error ||
