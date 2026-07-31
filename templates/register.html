@@ -1,86 +1,314 @@
-<!-- templates/register.html -->
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - News Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>NoScrollNews - Create Account</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
 </head>
-<body>
-    <div class="container">
-        <h1>Create Account</h1>
-        <form id="registerForm">
-            <div class="form-group">
-                <label for="username">Username:</label>
-                <input type="text" id="username" name="username" required>
+
+<body class="auth-page">
+    <div class="auth-page-wrapper">
+
+        <header class="site-header">
+            <div class="header-content">
+
+                <a href="{{ url_for('home') }}" class="logo">
+                    <div class="logo-mark">NS</div>
+                    <div>
+                         No<span class="logo-accent">Scroll</span>News
+                    </div>
+                </a>
+
+                <a
+                    href="{{ url_for('login') }}"
+                    class="header-action header-action-secondary"
+                >
+                    Already have an account? Sign In
+                </a>
+
             </div>
-            
-            <div class="form-group">
-                <label for="password">Password:</label>
-                <input type="password" id="password" name="password" required minlength="6">
+        </header>
+
+        <main class="auth-main">
+            <div class="auth-layout">
+
+                <section class="auth-intro">
+
+                    <div class="auth-eyebrow">
+                        <span class="auth-eyebrow-dot"></span>
+                        Your news. Your way.
+                    </div>
+
+                    <h1>Stop scrolling. Start reading.</h1>
+
+                    <p>
+                        Create your NoScrollNews account and build a
+                        focused, personalized news brief from the sources
+                        that matter most to you.
+                    </p>
+
+                    <div class="auth-benefits">
+
+                        <div class="auth-benefit">
+                            <span class="auth-benefit-icon">✓</span>
+                            Choose the sources you want to follow
+                        </div>
+
+                        <div class="auth-benefit">
+                            <span class="auth-benefit-icon">✓</span>
+                            Read personalized article summaries
+                        </div>
+
+                        <div class="auth-benefit">
+                            <span class="auth-benefit-icon">✓</span>
+                            Reach the end of your daily news feed
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <section class="auth-card">
+
+                    <div class="auth-card-header">
+                        <h2>Create your account</h2>
+                        <p>
+                            Join NoScrollNews and create your personalized
+                            feed.
+                        </p>
+                    </div>
+
+                    <form id="registerForm">
+
+                        <div class="form-group">
+                            <label for="username">Username</label>
+
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                autocomplete="username"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="password">
+                                Password
+                                <span class="optional">
+                                    (at least 6 characters)
+                                </span>
+                            </label>
+
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                autocomplete="new-password"
+                                minlength="6"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="email">
+                                Email
+                                <span class="optional">(optional)</span>
+                            </label>
+
+                            <input
+                                type="email"
+                                id="email"
+                                name="email"
+                                autocomplete="email"
+                            >
+                        </div>
+
+                        <div class="form-row">
+
+                            <div class="form-group">
+                                <label for="first_name">
+                                    First Name
+                                    <span class="optional">(optional)</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="first_name"
+                                    name="first_name"
+                                    autocomplete="given-name"
+                                >
+                            </div>
+
+                            <div class="form-group">
+                                <label for="last_name">
+                                    Last Name
+                                    <span class="optional">(optional)</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="last_name"
+                                    name="last_name"
+                                    autocomplete="family-name"
+                                >
+                            </div>
+
+                        </div>
+
+                        <button
+                            type="submit"
+                            id="registerButton"
+                            class="auth-button"
+                        >
+                            Create Account
+                        </button>
+
+                    </form>
+
+                    <div
+                        id="message"
+                        class="auth-message"
+                    ></div>
+
+                    <p class="auth-switch">
+                        Already have an account?
+                        <a href="{{ url_for('login') }}">
+                            Sign In
+                        </a>
+                    </p>
+
+                </section>
+
             </div>
-            
-            <div class="form-group">
-                <label for="email">Email (optional):</label>
-                <input type="email" id="email" name="email">
-            </div>
-            
-            <div class="form-group">
-                <label for="first_name">First Name (optional):</label>
-                <input type="text" id="first_name" name="first_name">
-            </div>
-            
-            <div class="form-group">
-                <label for="last_name">Last Name (optional):</label>
-                <input type="text" id="last_name" name="last_name">
-            </div>
-            
-            <button type="submit">Create Account</button>
-        </form>
-        
-        <p class="login-link">Already have an account? <a href="{{ url_for('login') }}">Login here</a></p>
-        
-        <div id="message"></div>
+        </main>
+
     </div>
 
     <script>
-        document.getElementById('registerForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const email = document.getElementById('email').value;
-            const firstName = document.getElementById('first_name').value;
-            const lastName = document.getElementById('last_name').value;
-            
-            const response = await fetch('/register', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    username: username,
-                    password: password,
-                    email: email,
-                    first_name: firstName,
-                    last_name: lastName
-                })
-            });
-            
-            const data = await response.json();
-            
-            if (response.ok) {
-                document.getElementById('message').innerHTML = 
-                    '<p style="color: green;">Account created successfully! Redirecting to login...</p>';
-                setTimeout(() => {
-                    window.location.href = '/login';
-                }, 2000);
-            } else {
-                document.getElementById('message').innerHTML = 
-                    '<p style="color: red;">Error: ' + data.error + '</p>';
+        const registerForm =
+            document.getElementById("registerForm");
+
+        const registerButton =
+            document.getElementById("registerButton");
+
+        const message =
+            document.getElementById("message");
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className =
+                `auth-message ${type}-message`;
+        }
+
+        registerForm.addEventListener(
+            "submit",
+            async function(event) {
+                event.preventDefault();
+
+                const username =
+                    document
+                        .getElementById("username")
+                        .value
+                        .trim();
+
+                const password =
+                    document
+                        .getElementById("password")
+                        .value;
+
+                const email =
+                    document
+                        .getElementById("email")
+                        .value
+                        .trim();
+
+                const firstName =
+                    document
+                        .getElementById("first_name")
+                        .value
+                        .trim();
+
+                const lastName =
+                    document
+                        .getElementById("last_name")
+                        .value
+                        .trim();
+
+                message.className = "auth-message";
+                message.textContent = "";
+
+                if (password.length < 6) {
+                    showMessage(
+                        "Password must be at least 6 characters long.",
+                        "error"
+                    );
+                    return;
+                }
+
+                registerButton.disabled = true;
+                registerButton.textContent =
+                    "Creating Account...";
+
+                try {
+                    const response = await fetch("/register", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            username: username,
+                            password: password,
+                            email: email || null,
+                            first_name: firstName || null,
+                            last_name: lastName || null
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        showMessage(
+                            "Account created successfully! Redirecting to login...",
+                            "success"
+                        );
+
+                        registerForm.reset();
+
+                        setTimeout(function() {
+                            window.location.href =
+                                "{{ url_for('login') }}";
+                        }, 1800);
+                    } else {
+                        showMessage(
+                            data.error ||
+                                "Unable to create your account.",
+                            "error"
+                        );
+                    }
+                } catch (error) {
+                    console.error(
+                        "Registration error:",
+                        error
+                    );
+
+                    showMessage(
+                        "Unable to connect to the server. Please try again.",
+                        "error"
+                    );
+                } finally {
+                    registerButton.disabled = false;
+                    registerButton.textContent =
+                        "Create Account";
+                }
             }
-        });
+        );
     </script>
 </body>
 </html>

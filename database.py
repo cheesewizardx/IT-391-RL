@@ -717,19 +717,8 @@ def retrieve_user_profile_by_id(user_id):
         if db:
             db.close()
 
-def get_articles_for_user(
-    user_id,
-    limit=20,
-    *,
-    published_after=None,
-    selected_source_ids=None,
-    keyword=None,
-    sort_direction="DESC"
-):
-    """Fetches articles for a user based on their subscribed sources."""
-    if sort_direction not in ("ASC", "DESC"):
-        raise ValueError("Invalid database sort direction")
-
+def get_articles_for_user(user_id, limit=20):
+    """Fetches articles for a user based on their subscribed sources"""
     db = create_connection()
 
     if not db:
@@ -741,58 +730,62 @@ def get_articles_for_user(
             cursor.execute("""
                 SELECT source_id FROM user_sources WHERE user_id = %s
             """, [user_id])
+
             source_ids = [row[0] for row in cursor.fetchall()]
 
             if not source_ids:
                 return []  # User has no subscriptions
 
-            if selected_source_ids:
-                # Only keep requested sources that belong to this user's subscriptions.
-                requested_source_ids = {int(source_id) for source_id in selected_source_ids}
-                source_ids = [
-                    source_id for source_id in source_ids
-                    if source_id in requested_source_ids
-                ]
+            # Fetch articles from the subscribed sources
+            cursor.execute("""
+                SELECT
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+                    s.name AS source_name,
 
-                if not source_ids:
-                    return []
+                    COUNT(*) FILTER (
+                        WHERE af.quality_rating = 'gold'
+                    ) AS gold_count,
 
-            # Build the existing query, adding the time condition only when requested.
-            query = """
-                SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
+                    COUNT(*) FILTER (
+                        WHERE af.quality_rating = 'trash'
+                    ) AS trash_count,
+
+                    COUNT(*) FILTER (
+                        WHERE af.reaction = 'up'
+                    ) AS up_count,
+
+                    COUNT(*) FILTER (
+                        WHERE af.reaction = 'down'
+                    ) AS down_count
+
                 FROM articles a
-                JOIN sources s ON a.source_id = s.id
+
+                JOIN sources s
+                    ON a.source_id = s.id
+
+                LEFT JOIN article_feedback af
+                    ON af.article_id = a.id
+
                 WHERE a.source_id = ANY(%s)
-            """
-            query_params = [source_ids]
 
-            if published_after is not None:
-                query += " AND a.published_at >= %s"
+                GROUP BY
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+                    s.name
 
-                # published_at is stored as a timezone-naive UTC timestamp.
-                # Remove timezone information after converting the cutoff to UTC.
-                if getattr(published_after, "tzinfo", None) is not None:
-                    published_after = published_after.astimezone(timezone.utc).replace(tzinfo=None)
+                ORDER BY a.published_at DESC
 
-                query_params.append(published_after)
-
-            if isinstance(keyword, str) and keyword.strip():
-                # Search cached titles and summaries without treating %, _ or other
-                # user input as SQL wildcard syntax.
-                keyword = keyword.strip()
-                query += """
-                    AND (
-                        POSITION(LOWER(%s) IN LOWER(a.title)) > 0
-                        OR POSITION(LOWER(%s) IN LOWER(COALESCE(a.summary, ''))) > 0
-                    )
-                """
-                query_params.extend([keyword, keyword])
-
-            # sort_direction is safe to insert because it was checked above.
-            query += f" ORDER BY a.published_at {sort_direction} NULLS LAST LIMIT %s"
-            query_params.append(limit)
-
-            cursor.execute(query, query_params)
+                LIMIT %s
+            """, (source_ids, limit))
 
             articles = [
                 {
@@ -802,7 +795,11 @@ def get_articles_for_user(
                     'link': row[3],
                     'summary': row[4],
                     'published_at': row[5],
-                    'source_name': row[6]
+                    'source_name': row[6],
+                    'gold_count': row[7],
+                    'trash_count': row[8],
+                    'up_count': row[9],
+                    'down_count': row[10]
                 }
                 for row in cursor.fetchall()
             ]
@@ -812,10 +809,10 @@ def get_articles_for_user(
     except Exception as e:
         print(f"Error fetching articles for user: {e}")
         return []
+
     finally:
         if db:
             db.close()
-
 
 def get_stale_sources_for_user(user_id, stale_minutes=60):
     """
@@ -943,3 +940,63 @@ def get_articles_needing_summary():
 
     finally:
         db.close()
+
+
+def save_article_feedback(
+    user_id,
+    article_id,
+    quality_rating=None,
+    reaction=None
+):
+    """
+    Save or update a user's feedback for an article.
+    """
+
+    db = create_connection()
+
+    if not db:
+        return False
+
+    try:
+        with db.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO article_feedback (
+                    user_id,
+                    article_id,
+                    quality_rating,
+                    reaction
+                )
+                VALUES (%s, %s, %s, %s)
+
+                ON CONFLICT (user_id, article_id)
+                DO UPDATE SET
+                    quality_rating = COALESCE(
+                        EXCLUDED.quality_rating,
+                        article_feedback.quality_rating
+                    ),
+                    reaction = COALESCE(
+                        EXCLUDED.reaction,
+                        article_feedback.reaction
+                    ),
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    user_id,
+                    article_id,
+                    quality_rating,
+                    reaction
+                )
+            )
+
+            db.commit()
+            return True
+
+    except Exception as error:
+        print(f"Error saving article feedback: {error}")
+        db.rollback()
+        return False
+
+    finally:
+        db.close()
+
