@@ -16,7 +16,7 @@ HEADERS = {
 
 def fetch_source(source):
     """
-    Download and parse one RSS feed.
+    Download and parse one RSS/Atom feed.
     Returns a list of article dictionaries.
     """
 
@@ -31,21 +31,23 @@ def fetch_source(source):
     soup = BeautifulSoup(response.text, "xml")
 
     articles = []
+    entries = soup.find_all(["item", "entry"])
 
-    for item in soup.find_all("item")[:20]:
-
-        title = item.find("title")
+    for item in entries[:20]:
+        title = item.find(["title", "id"])
         link = item.find("link")
-        pub_date = item.find("pubDate")
-        description = item.find("description")
+        pub_date = item.find(["pubDate", "updated", "published"])
+        description = item.find(["description", "summary"])
 
         if not title or not link:
             continue
 
+        link_text = link.get("href") or link.get_text(strip=True)
+
         articles.append({
             "source_id": source["id"],
             "title": title.get_text(strip=True),
-            "link": link.get_text(strip=True),
+            "link": link_text,
             "published_at": (
                 pub_date.get_text(strip=True)
                 if pub_date else None
