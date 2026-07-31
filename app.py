@@ -253,6 +253,29 @@ def toggle_source(source_id):
             "error": "Server error"
         }), 500
 
+@app.route('/sources/add', methods=['POST'])
+@login_required
+def add_source():
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    url = (data.get('url') or '').strip()
+
+    if not name or not url:
+        return jsonify({'error': 'Name and URL are required'}), 400
+
+    try:
+        source_id = db.insert_source(name, url, 'custom', 'Added from settings')
+        if not source_id:
+            return jsonify({'error': 'Unable to add source'}), 400
+
+        if not db.subscribe_user_to_source(current_user.id, source_id):
+            return jsonify({'error': 'Unable to subscribe to source'}), 400
+
+        return jsonify({'success': True, 'source_id': source_id})
+    except Exception as e:
+        print(f"Error adding source: {e}")
+        return jsonify({'error': 'Server error'}), 500
+
 # Logout route
 @app.route('/logout')
 @login_required

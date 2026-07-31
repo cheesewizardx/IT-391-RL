@@ -264,6 +264,21 @@
   <h2>News Source Management</h2>
   <p>Select the news sources you want included in your personalized feed.</p>
 
+  <div class="add-source-form">
+    <h3>Add a source</h3>
+    <p>Paste an RSS or Atom feed URL to add it to your feed.</p>
+    <div class="form-group">
+      <label for="sourceName">Source Name</label>
+      <input type="text" id="sourceName" placeholder="Example News">
+    </div>
+    <div class="form-group">
+      <label for="sourceUrl">RSS / Atom URL</label>
+      <input type="text" id="sourceUrl" placeholder="https://example.com/feed.xml">
+    </div>
+    <button class="submit-button" onclick="addCustomSource()">Add Source</button>
+    <div id="source-message" class="message"></div>
+  </div>
+
   <h3>Your Subscribed Sources</h3>
   <div id="subscribed-sources">
     Loading...
@@ -395,6 +410,39 @@
             console.error(error);
             alert("Error updating subscription.");
 
+        }
+    }
+
+    async function addCustomSource() {
+        const name = document.getElementById('sourceName').value.trim();
+        const url = document.getElementById('sourceUrl').value.trim();
+        const message = document.getElementById('source-message');
+
+        if (!name || !url) {
+            message.textContent = 'Please enter both a name and a feed URL.';
+            return;
+        }
+
+        try {
+            const response = await fetch('/sources/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, url })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                message.textContent = 'Source added successfully.';
+                document.getElementById('sourceName').value = '';
+                document.getElementById('sourceUrl').value = '';
+                loadSources();
+            } else {
+                message.textContent = data.error || 'Unable to add source.';
+            }
+        } catch (error) {
+            console.error(error);
+            message.textContent = 'Error adding source.';
         }
     }
   </script>

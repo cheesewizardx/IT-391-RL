@@ -28,6 +28,18 @@ FEED_XML_WITHOUT_DESCRIPTION = """<?xml version="1.0"?>
 </rss>
 """
 
+ATOM_FEED_XML = """<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Feed</title>
+  <entry>
+    <title>Atom Article</title>
+    <link href="https://example.com/atom" />
+    <updated>2024-01-01T00:00:00Z</updated>
+    <summary>Atom summary</summary>
+  </entry>
+</feed>
+"""
+
 
 def test_fetch_source_captures_description_when_present(monkeypatch):
     response = MagicMock(text=FEED_XML_WITH_DESCRIPTION)
@@ -45,6 +57,17 @@ def test_fetch_source_description_is_none_when_absent(monkeypatch):
     articles = rss_service.fetch_source({"id": 1, "url": "https://example.com/feed"})
 
     assert articles[0]["description"] is None
+
+
+def test_fetch_source_handles_atom_feeds(monkeypatch):
+    response = MagicMock(text=ATOM_FEED_XML)
+    monkeypatch.setattr(rss_service.requests, "get", MagicMock(return_value=response))
+
+    articles = rss_service.fetch_source({"id": 1, "url": "https://example.com/feed"})
+
+    assert articles[0]["title"] == "Atom Article"
+    assert articles[0]["link"] == "https://example.com/atom"
+    assert articles[0]["description"] == "Atom summary"
 
 
 def test_summarize_pending_articles_returns_count_of_successes(monkeypatch):
