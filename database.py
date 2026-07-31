@@ -1,6 +1,8 @@
 # database.py - Simple database implementation for user management
-import psycopg
+from datetime import timezone
 import os
+
+import psycopg
 
 def create_connection():
     """Create a database connection"""
@@ -32,7 +34,7 @@ def create_connection():
 
 
 def ensure_users_table(cursor):
-    """Ensure the users table exists with settings columns."""
+    """Ensure the users table and required account columns exist."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -48,8 +50,9 @@ def ensure_users_table(cursor):
     """)
 
 
+
 def ensure_sources_table(cursor):
-    """Ensure the sources table exists."""
+    """Ensure the sources table exists with all required columns."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sources (
             id SERIAL PRIMARY KEY,
@@ -59,6 +62,11 @@ def ensure_sources_table(cursor):
             description TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the last_scraped column.
+    cursor.execute("""
+        ALTER TABLE sources ADD COLUMN IF NOT EXISTS last_scraped TIMESTAMP
     """)
 
 
@@ -71,6 +79,26 @@ def ensure_user_sources_table(cursor):
             subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, source_id)
         )
+    """)
+
+
+def ensure_articles_table(cursor):
+    """Ensure the articles table exists with all required columns."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS articles (
+            id SERIAL PRIMARY KEY,
+            source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+            title TEXT,
+            link TEXT UNIQUE,
+            summary TEXT,
+            published_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    # ADD COLUMN IF NOT EXISTS so this also patches an already-deployed table
+    # that predates the description column.
+    cursor.execute("""
+        ALTER TABLE articles ADD COLUMN IF NOT EXISTS description TEXT
     """)
 
 
@@ -199,63 +227,13 @@ def update_user_settings(username: str, email: str, first_name: str, last_name: 
             db.close()
 
 
-def insert_text(text : str) -> int:
-    """Inserts text into the database, 1 if successful, 0 if not"""
-    db = create_connection()
-    if db is None:
-        return 0
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS testing (
-                    words VARCHAR(100)
-                )
-            """)
-            cursor.execute("INSERT INTO testing (words) VALUES (%s)", [text])
-            db.commit()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    finally:
-        if db:
-            db.close()
-    return 1
-
-
-def retrieve_text() -> list:
-    """Retrieves all stored entries from the database"""
-    db = create_connection()
-    if db is None:
-        return []
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("SELECT words FROM testing")
-            return cursor.fetchall()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        return []
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        return []
-    finally:
-        if db:
-            db.close()
-
-
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
     """Inserts a new news source into the database"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_sources_table(cursor)
@@ -270,10 +248,11 @@ def insert_source(name: str, url: str = None, category: str = None, description:
     except psycopg.IntegrityError:
         db.rollback()
         print("Source already exists")
-        # Return the existing source's ID
-        cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
-        result = cursor.fetchone()
-        return result[0] if result else 0
+        # Return the existing source's ID using a fresh cursor.
+        with db.cursor() as cursor:
+            cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
+            result = cursor.fetchone()
+            return result[0] if result else 0
     except Exception as e:
         print(f"The error '{e}' occurred")
         if db:
@@ -287,10 +266,10 @@ def insert_source(name: str, url: str = None, category: str = None, description:
 def get_all_sources() -> list:
     """Retrieves all news sources from the database"""
     db = create_connection()
-    
+
     if not db:
         return []
-        
+
     try:
         with db.cursor() as cursor:
             ensure_sources_table(cursor)
@@ -316,25 +295,25 @@ def get_all_sources() -> list:
 def get_user_sources(user_id: int) -> list:
     """Retrieves all sources subscribed by a specific user"""
     db = create_connection()
-    
+
     if not db:
         return []
-        
+
     try:
         with db.cursor() as cursor:
             ensure_users_table(cursor)
             ensure_sources_table(cursor)
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute("""
-                SELECT s.id, s.name, s.url, s.category, s.description 
+                SELECT s.id, s.name, s.url, s.category, s.description
                 FROM sources s
                 JOIN user_sources us ON s.id = us.source_id
                 JOIN users u ON us.user_id = u.id
                 WHERE u.id = %s
                 ORDER BY s.name
             """, [user_id])
-            
+
             results = cursor.fetchall()
             return [
                 {
@@ -356,16 +335,16 @@ def get_user_sources(user_id: int) -> list:
 def subscribe_user_to_source(user_id: int, source_id: int) -> int:
     """Subscribes a user to a specific source"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_users_table(cursor)
             ensure_sources_table(cursor)
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "INSERT INTO user_sources (user_id, source_id) VALUES (%s, %s)",
                 [user_id, source_id]
@@ -390,19 +369,19 @@ def subscribe_user_to_source(user_id: int, source_id: int) -> int:
 def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
     """Unsubscribes a user from a specific source"""
     db = create_connection()
-    
+
     if not db:
         return 0
-        
+
     try:
         with db.cursor() as cursor:
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "DELETE FROM user_sources WHERE user_id = %s AND source_id = %s",
                 [user_id, source_id]
             )
-            
+
             if cursor.rowcount > 0:
                 db.commit()
                 print(f"User {user_id} unsubscribed from source {source_id}")
@@ -423,19 +402,19 @@ def unsubscribe_user_from_source(user_id: int, source_id: int) -> int:
 def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
     """Checks if a user is subscribed to a specific source"""
     db = create_connection()
-    
+
     if not db:
         return False
-        
+
     try:
         with db.cursor() as cursor:
             ensure_user_sources_table(cursor)
-            
+
             cursor.execute(
                 "SELECT 1 FROM user_sources WHERE user_id = %s AND source_id = %s",
                 [user_id, source_id]
             )
-            
+
             result = cursor.fetchone()
             return result is not None
     except Exception as e:
@@ -445,7 +424,7 @@ def is_user_subscribed_to_source(user_id: int, source_id: int) -> bool:
         if db:
             db.close()
 
-def insert_article(source_id, title, link, summary, published_at):
+def insert_article(source_id, title, link, summary, published_at, description=None):
     """Insert a new article into the articles table.
     Returns article ID if inserted, None if duplicate.
     """
@@ -454,13 +433,15 @@ def insert_article(source_id, title, link, summary, published_at):
         with get_db_connection() as conn:
             cur = conn.cursor()
 
+            ensure_articles_table(cur)
+
             cur.execute("""
-                INSERT INTO articles 
-                    (source_id, title, link, summary, published_at)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO articles
+                    (source_id, title, link, summary, published_at, description)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (link) DO NOTHING
                 RETURNING id
-            """, (source_id, title, link, summary, published_at))
+            """, (source_id, title, link, summary, published_at, description))
 
             result = cur.fetchone()
 
@@ -473,7 +454,7 @@ def insert_article(source_id, title, link, summary, published_at):
 
     except Exception as e:
         print(f"Error inserting article: {e}")
-        return None
+        raise
 
 def get_articles_by_source(source_id, limit=10):
     """Get recent articles from a specific source"""
@@ -482,7 +463,7 @@ def get_articles_by_source(source_id, limit=10):
             cur = conn.cursor()
             cur.execute("""
                 SELECT id, source_id, title, link, summary, published_at, created_at
-                FROM articles 
+                FROM articles
                 WHERE source_id = %s
                 ORDER BY published_at DESC
                 LIMIT %s
@@ -516,7 +497,7 @@ def get_article_by_link(link):
             cur = conn.cursor()
             cur.execute("""
                 SELECT id, source_id, title, link, summary, published_at, created_at
-                FROM articles 
+                FROM articles
                 WHERE link = %s
             """, (link,))
             return cur.fetchone()
@@ -530,11 +511,18 @@ def update_article_summary(article_id, summary):
         with get_db_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
-                UPDATE articles 
+                UPDATE articles
                 SET summary = %s
                 WHERE id = %s
             """, (summary, article_id))
             conn.commit()
+
+            if cur.rowcount > 0:
+                # Otherwise a cached dashboard listing keeps showing the old
+                # summary (e.g. "Loading...") for up to its full TTL even
+                # though the real value just changed underneath it.
+                get_all_articles.clear_all()
+
             return cur.rowcount > 0
     except Exception as e:
         print(f"Error updating article summary: {e}")
@@ -620,13 +608,13 @@ def toggle_user_source_subscription(user_id, source_id):
             cur = conn.cursor()
             # Check if the user is already subscribed
             cur.execute("""
-                SELECT 1 FROM user_sources 
+                SELECT 1 FROM user_sources
                 WHERE user_id = %s AND source_id = %s
             """, (user_id, source_id))
             if cur.fetchone():
                 # User is subscribed, so unsubscribe
                 cur.execute("""
-                    DELETE FROM user_sources 
+                    DELETE FROM user_sources
                     WHERE user_id = %s AND source_id = %s
                 """, (user_id, source_id))
                 conn.commit()
@@ -637,7 +625,7 @@ def toggle_user_source_subscription(user_id, source_id):
             else:
                 # User is not subscribed, so subscribe
                 cur.execute("""
-                    INSERT INTO user_sources (user_id, source_id) 
+                    INSERT INTO user_sources (user_id, source_id)
                     VALUES (%s, %s)
                 """, (user_id, source_id))
                 conn.commit()
@@ -839,8 +827,12 @@ def get_stale_sources_for_user(user_id, stale_minutes=60):
     try:
         with db.cursor() as cursor:
 
+            ensure_sources_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
-                SELECT 
+                SELECT
                     s.id,
                     s.name,
                     s.url,
@@ -915,10 +907,15 @@ def get_articles_needing_summary():
     try:
         with db.cursor() as cursor:
 
+            ensure_articles_table(cursor)
+            db.commit()  # DDL above needs a commit here - nothing else in this
+                         # read-only function's transaction will trigger one.
+
             cursor.execute("""
-                SELECT *
+                SELECT id, source_id, title, link, summary, published_at, description
                 FROM articles
                 WHERE summary IS NULL OR  char_length(summary) < 12
+                ORDER BY id
                 LIMIT 5;
             """)
 
@@ -931,7 +928,8 @@ def get_articles_needing_summary():
                     "title": row[2],
                     "link": row[3],
                     "summary": row[4],
-                    "published_at": row[5]
+                    "published_at": row[5],
+                    "description": row[6]
                 }
                 for row in rows
             ]

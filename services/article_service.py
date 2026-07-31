@@ -1,17 +1,33 @@
 # services/article_service.py
 
 import database as db
+from services import article_filter_service
 from services.rss_service import store_articles_for_source
 
 
-def get_dashboard_articles(user_id=None, limit=20):
-    """
-    Returns articles formatted for the dashboard template.
-    """
+def get_dashboard_articles(
+    user_id=None,
+    limit=20,
+    *,
+    time_range="all",
+    selected_source_ids=None,
+    keyword="",
+    sort_order="default"
+):
+    """Returns articles formatted for the dashboard template."""
 
     if user_id:
+        published_after = article_filter_service.get_time_cutoff(time_range)
+        sort_direction = article_filter_service.get_sort_direction(sort_order)
         refresh_stale_user_sources(user_id)
-        return db.get_articles_for_user(user_id, limit)
+        return db.get_articles_for_user(
+            user_id,
+            limit,
+            published_after=published_after,
+            selected_source_ids=selected_source_ids,
+            keyword=keyword,
+            sort_direction=sort_direction
+        )
 
     return db.get_all_articles(limit=limit)
 

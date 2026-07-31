@@ -7,6 +7,15 @@ from bs4 import BeautifulSoup
 
 load_dotenv()
 
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 
 class AIService:
     def __init__(self):
@@ -26,7 +35,7 @@ class AIService:
     def get_article_text(self, url):
         response = requests.get(
             url,
-            headers={"User-Agent": "TinyLocalNewsApp/1.0"},
+            headers=HEADERS,
             timeout=10
         )
 
@@ -56,8 +65,26 @@ class AIService:
             print(f"Summarization failed: {e}")
             return "Summary unavailable."
 
-    def summarize_url(self, url):
-        text = self.get_article_text(url)
+    def summarize_url(self, url, fallback_text=None):
+        fetch_error = None
+
+        try:
+            text = self.get_article_text(url)
+        except Exception as e:
+            print(f"Article fetch failed ({e})")
+            fetch_error = e
+            text = ""
+
+        # A successful fetch can still return no usable text (video-only pages,
+        # paywalls, pages with no <p> content) - treat that the same as a
+        # failed fetch and fall back rather than sending blank text to Gemini.
+        if not text or not text.strip():
+            if not fallback_text or not fallback_text.strip():
+                reason = f"fetch failed: {fetch_error}" if fetch_error else "fetched page had no usable text"
+                raise ValueError(f"No article text or fallback description available to summarize ({reason})")
+            print("No usable article text, falling back to RSS description")
+            text = fallback_text
+
         return self.summarize(text)
 
 
