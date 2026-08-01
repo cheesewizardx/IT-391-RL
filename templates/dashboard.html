@@ -270,6 +270,54 @@
       }
     }
 
+
+    .feedback-section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-gray);
+    }
+
+    .feedback-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 8px 12px;
+      color: var(--dark-gray);
+      background: var(--light-gray);
+      border: 1px solid var(--border-gray);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .feedback-button:hover {
+      background: var(--light-red);
+      border-color: var(--red);
+    }
+
+    .feedback-button.selected {
+      color: white;
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .feedback-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .feedback-message {
+      width: 100%;
+      min-height: 20px;
+      margin: 2px 0 0;
+      color: var(--gray);
+      font-size: 0.85rem;
+    }
+
     .error-message {
         background-color: #fff3cd;
         border: 1px solid #ffeeba;
@@ -359,7 +407,62 @@
     </div>
     <h3 class="news-title">{{ item.title }}</h3>
     <p class="news-summary">{{ item.summary }}</p>
-    <a href="{{ item.link }}" class="news-link" target="_blank">Read more...</a>
+
+    <a
+      href="{{ item.link }}"
+      class="news-link"
+      target="_blank"
+      rel="noopener noreferrer">
+      Read more...
+    </a>
+
+    <div class="feedback-section" data-article-id="{{ item.id }}">
+      <button
+        type="button"
+        class="feedback-button {% if item.user_reaction == 'like' %}selected{% endif %}"
+        data-feedback-type="reaction"
+        data-feedback-value="like">
+        👍 Like
+        <span class="feedback-count" data-count="like">
+          {{ item.like_count | default(0) }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="feedback-button {% if item.user_reaction == 'dislike' %}selected{% endif %}"
+        data-feedback-type="reaction"
+        data-feedback-value="dislike">
+        👎 Dislike
+        <span class="feedback-count" data-count="dislike">
+          {{ item.dislike_count | default(0) }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="feedback-button {% if item.user_quality == 'good' %}selected{% endif %}"
+        data-feedback-type="quality"
+        data-feedback-value="good">
+        ⭐ Good
+        <span class="feedback-count" data-count="good">
+          {{ item.good_count | default(0) }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="feedback-button {% if item.user_quality == 'poor' %}selected{% endif %}"
+        data-feedback-type="quality"
+        data-feedback-value="poor">
+        🗑️ Poor
+        <span class="feedback-count" data-count="poor">
+          {{ item.poor_count | default(0) }}
+        </span>
+      </button>
+
+      <p class="feedback-message" aria-live="polite"></p>
+    </div>
   </div>
   {% endfor %}
 {% else %}
@@ -492,6 +595,111 @@
         hour: 'numeric',
         minute: '2-digit',
         hour12: true
+      });
+    });
+
+
+    async function submitArticleFeedback(button) {
+      const feedbackSection = button.closest('.feedback-section');
+      const articleId = feedbackSection.dataset.articleId;
+      const feedbackType = button.dataset.feedbackType;
+      const feedbackValue = button.dataset.feedbackValue;
+      const message = feedbackSection.querySelector('.feedback-message');
+      const buttons = feedbackSection.querySelectorAll('.feedback-button');
+
+      buttons.forEach(currentButton => {
+        currentButton.disabled = true;
+      });
+
+      message.textContent = 'Saving feedback...';
+
+      try {
+        const response = await fetch(`/articles/${articleId}/feedback`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            feedback_type: feedbackType,
+            feedback_value: feedbackValue
+          })
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+
+        if (!contentType.includes('application/json')) {
+          const responseText = await response.text();
+
+          console.error(
+            'Feedback endpoint returned non-JSON:',
+            response.status,
+            response.url,
+            responseText
+          );
+
+          if (response.redirected || response.url.includes('/login')) {
+            throw new Error('Your login session expired. Sign in again.');
+          }
+
+          throw new Error(
+            `Feedback request failed with HTTP ${response.status}. ` +
+            'Check the Flask terminal for the server error.'
+          );
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Unable to save feedback.');
+        }
+
+        feedbackSection
+          .querySelectorAll(
+            `.feedback-button[data-feedback-type="${feedbackType}"]`
+          )
+          .forEach(currentButton => {
+            currentButton.classList.remove('selected');
+          });
+
+        if (data.selected_value) {
+          const selectedButton = feedbackSection.querySelector(
+            `.feedback-button[data-feedback-type="${feedbackType}"]` +
+            `[data-feedback-value="${data.selected_value}"]`
+          );
+
+          if (selectedButton) {
+            selectedButton.classList.add('selected');
+          }
+        }
+
+        const counts = data.counts || {};
+
+        Object.entries(counts).forEach(([name, count]) => {
+          const countElement = feedbackSection.querySelector(
+            `[data-count="${name}"]`
+          );
+
+          if (countElement) {
+            countElement.textContent = count;
+          }
+        });
+
+        message.textContent = 'Feedback saved.';
+      } catch (error) {
+        console.error(error);
+        message.textContent = error.message;
+      } finally {
+        buttons.forEach(currentButton => {
+          currentButton.disabled = false;
+        });
+      }
+    }
+
+    document.querySelectorAll('.feedback-button').forEach(button => {
+      button.addEventListener('click', () => {
+        submitArticleFeedback(button);
       });
     });
 

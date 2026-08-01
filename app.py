@@ -291,6 +291,62 @@ def toggle_source(source_id):
             "error": "Server error"
         }), 500
 
+# Save or toggle a reaction/rating for an article
+@app.route('/articles/<int:article_id>/feedback', methods=['POST'])
+@login_required
+def article_feedback(article_id):
+    try:
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+            return jsonify({
+                "success": False,
+                "error": "A JSON request body is required."
+            }), 400
+
+        feedback_type = data.get("feedback_type")
+        feedback_value = data.get("feedback_value")
+
+        valid_feedback = {
+            "reaction": {"like", "dislike"},
+            "quality": {"good", "poor"}
+        }
+
+        if feedback_type not in valid_feedback:
+            return jsonify({
+                "success": False,
+                "error": "Invalid feedback type."
+            }), 400
+
+        if feedback_value not in valid_feedback[feedback_type]:
+            return jsonify({
+                "success": False,
+                "error": "Invalid feedback value."
+            }), 400
+
+        result = db.save_article_feedback(
+            user_id=current_user.id,
+            article_id=article_id,
+            feedback_type=feedback_type,
+            feedback_value=feedback_value
+        )
+
+        if not result.get("success"):
+            return jsonify(result), 400
+
+        return jsonify(result), 200
+
+    except Exception as e:
+        print(f"Error saving article feedback: {e}")
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to save article feedback."
+        }), 500
+
+
+
+
 
 # Logout route
 @app.route('/logout')
