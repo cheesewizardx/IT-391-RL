@@ -89,7 +89,10 @@ def register():
 # Handle registration form submission
 @app.route('/register', methods=['POST'])
 def handle_register():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON request body is required'}), 400
+
     username = data.get('username')
     password = data.get('password')
     email = data.get('email')
@@ -100,9 +103,7 @@ def handle_register():
     if not username or not password:
         return jsonify({'error': 'Username and password are required'}), 400
 
-    # The users table stores usernames in a VARCHAR(50) column.
-    if len(username) > 50:
-        return jsonify({'error': 'Username must be 50 characters or fewer'}), 400
+
 
     if len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
@@ -139,7 +140,10 @@ def login():
 # Handle login form submission
 @app.route('/login', methods=['POST'])
 def handle_login():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON request body is required'}), 400
+
     username = data.get('username')
     password = data.get('password')
 
@@ -188,44 +192,75 @@ def dashboard():
         print(f"Error loading dashboard articles: {e}")
         error_message = "Unable to load your personalized news right now."
 
+    profile = manager.get_user_profile(current_user.username) or {}
+
     return render_template(
         'dashboard.html',
         news=articles,
         username=current_user.username,
+        theme=profile.get('theme', 'light'),
         error_message=error_message,
         selected_time_range=time_range,
         selected_source_filter=source_filter,
         selected_source_ids=selected_source_ids or [],
         selected_keyword=keyword,
-        selected_sort_order=sort_order,
-        text_entries=[]
+        selected_sort_order=sort_order
     )
 
 # Settings route - only accessible to logged-in users
 @app.route('/settings')
 @login_required
 def settings():
-    # Get user's profile data
-    profile = manager.get_user_profile(current_user.username)
-    
-    return render_template('settings.html', 
-                         username=current_user.username,
-                         profile=profile)
+    profile = manager.get_user_profile(current_user.username) or {
+        'email': '',
+        'first_name': '',
+        'last_name': '',
+        'theme': 'light',
+        'digest_hours': 48,
+        'notifications_enabled': True
+    }
+
+    return render_template(
+        'settings.html',
+        username=current_user.username,
+        profile=profile,
+        saved=request.args.get('saved') == '1'
+    )
 
 # Handle settings form submission
 @app.route('/settings', methods=['POST'])
 @login_required
 def update_settings():
+    email = request.form.get('email', '').strip() or None
+    first_name = request.form.get('first_name', '').strip() or None
+    last_name = request.form.get('last_name', '').strip() or None
+    theme = request.form.get('theme', 'light')
+    notifications_enabled = request.form.get('notifications_enabled') == 'on'
+
     try:
-        # Get form data
-        email = request.form.get('email')
-        first_name = request.form.get('first_name')
-        last_name = request.form.get('last_name')
-        theme = request.form.get('theme')
-        digest_hours = request.form.get('digest_hours')
-        notifications_enabled = request.form.get('notifications_enabled') == 'on'
-        
-        # Update user settings
+        digest_hours = int(request.form.get('digest_hours', '48'))
+    except ValueError:
+        digest_hours = 0
+
+    profile = {
+        'email': email,
+        'first_name': first_name,
+        'last_name': last_name,
+        'theme': theme,
+        'digest_hours': digest_hours,
+        'notifications_enabled': notifications_enabled
+    }
+
+    if theme not in ('light', 'dark') or digest_hours not in (24, 48, 168):
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='Invalid settings selection.',
+            saved=False
+        ), 400
+
+    try:
         success = manager.update_user_settings(
             current_user.username,
             email,
@@ -235,18 +270,26 @@ def update_settings():
             digest_hours,
             notifications_enabled
         )
-        
+
         if success:
-            return redirect(url_for('settings'))
-        else:
-            return render_template('settings.html', 
-                                 username=current_user.username,
-                                 error='Failed to update settings')
+            return redirect(url_for('settings', saved='1'))
+
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='Failed to update settings.',
+            saved=False
+        ), 400
     except Exception as e:
         print(f"Error updating settings: {e}")
-        return render_template('settings.html', 
-                             username=current_user.username,
-                             error='An error occurred while updating settings')
+        return render_template(
+            'settings.html',
+            username=current_user.username,
+            profile=profile,
+            error='An error occurred while updating settings.',
+            saved=False
+        ), 500
 
 # Sources route - only accessible to logged-in users
 @app.route('/sources', methods=['GET'])
@@ -256,9 +299,7 @@ def get_sources():
         data = db.get_sources_for_user(current_user.id)
 
         if data is None:
-            return jsonify({
-                "error": "Unable to load sources"
-            }), 500
+            data = {"subscribed": [], "available": []}
 
         return jsonify(data)
 
@@ -273,13 +314,13 @@ def get_sources():
 @login_required
 def toggle_source(source_id):
     try:
-        success = db.toggle_user_source_subscription(
+        result = db.toggle_user_source_subscription(
             current_user.id,
             source_id
         )
 
-        if success:
-            return jsonify({"success": True})
+        if result.get("success"):
+            return jsonify(result)
 
         return jsonify({
             "error": "Unable to update subscription"
@@ -291,26 +332,62 @@ def toggle_source(source_id):
             "error": "Server error"
         }), 500
 
-# Handle saving text entries (from dashboard)
-@app.route('/save_text_entry', methods=['POST'])
+# Save or toggle a reaction/rating for an article
+@app.route('/articles/<int:article_id>/feedback', methods=['POST'])
 @login_required
-def save_text_entry():
+def article_feedback(article_id):
     try:
-        content = request.form.get('content')
-        
-        if not content:
-            return jsonify({'error': 'Content is required'}), 400
-        
-        # Save to database - need to implement this in database.py
-        success = db.insert_user_text_entry(current_user.id, content)
-        
-        if success:
-            return jsonify({'success': True})
-        else:
-            return jsonify({'error': 'Failed to save text entry'}), 400
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+            return jsonify({
+                "success": False,
+                "error": "A JSON request body is required."
+            }), 400
+
+        feedback_type = data.get("feedback_type")
+        feedback_value = data.get("feedback_value")
+
+        valid_feedback = {
+            "reaction": {"like", "dislike"},
+            "quality": {"good", "poor"}
+        }
+
+        if feedback_type not in valid_feedback:
+            return jsonify({
+                "success": False,
+                "error": "Invalid feedback type."
+            }), 400
+
+        if feedback_value not in valid_feedback[feedback_type]:
+            return jsonify({
+                "success": False,
+                "error": "Invalid feedback value."
+            }), 400
+
+        result = db.save_article_feedback(
+            user_id=current_user.id,
+            article_id=article_id,
+            feedback_type=feedback_type,
+            feedback_value=feedback_value
+        )
+
+        if not result.get("success"):
+            return jsonify(result), 400
+
+        return jsonify(result), 200
+
     except Exception as e:
-        print(f"Error saving text entry: {e}")
-        return jsonify({'error': 'An error occurred while saving text entry'}), 500
+        print(f"Error saving article feedback: {e}")
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to save article feedback."
+        }), 500
+
+
+
+
 
 # Logout route
 @app.route('/logout')

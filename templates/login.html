@@ -118,7 +118,7 @@
         </div>
 
         <div class="register-link">
-            <p>Don't have an account? <a href="#" onclick="showRegister()">Register here</a></p>
+            <p>Don't have an account? <a href="{{ url_for('register') }}">Register here</a></p>
         </div>
     </div>
 
@@ -154,11 +154,6 @@
                 errorMessage.style.display = 'block';
     }
         });
-
-        function showRegister() {
-            alert('Registration functionality would be implemented here');
-            // In a real app, this would redirect to a registration page
-        }
     </script>
 </body>
 </html>

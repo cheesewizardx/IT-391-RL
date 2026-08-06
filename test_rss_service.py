@@ -47,7 +47,6 @@ FEED_XML_WITHOUT_DESCRIPTION = """<?xml version="1.0"?>
 </rss>
 """
 
-
 def test_fetch_source_captures_description_when_present(monkeypatch):
     response = MagicMock(text=FEED_XML_WITH_DESCRIPTION)
     monkeypatch.setattr(rss_service.requests, "get", MagicMock(return_value=response))

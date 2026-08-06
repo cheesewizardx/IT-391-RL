@@ -144,6 +144,36 @@ def ensure_articles_table(cursor):
         ALTER TABLE articles ADD COLUMN IF NOT EXISTS description TEXT
     """)
 
+def ensure_article_feedback_table(cursor):
+    """Ensure the article feedback table exists."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS article_feedback (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+
+            reaction VARCHAR(10),
+            quality VARCHAR(10),
+
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            UNIQUE(user_id, article_id),
+
+            CHECK (
+                reaction IS NULL
+                OR reaction IN ('like', 'dislike')
+            ),
+
+            CHECK (
+                quality IS NULL
+                OR quality IN ('good', 'poor')
+            )
+        )
+    """)
+
+
+
 
 def insert_user(username: str, hashed_password: bytes, email: str = None, first_name: str = None, last_name: str = None) -> int:
     """Inserts a new user into the database"""
@@ -270,56 +300,6 @@ def update_user_settings(username: str, email: str, first_name: str, last_name: 
             db.close()
 
 
-def insert_text(text : str) -> int:
-    """Inserts text into the database, 1 if successful, 0 if not"""
-    db = create_connection()
-    if db is None:
-        return 0
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS testing (
-                    words VARCHAR(100)
-                )
-            """)
-            cursor.execute("INSERT INTO testing (words) VALUES (%s)", [text])
-            db.commit()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        if db:
-            db.rollback()
-        return 0
-    finally:
-        if db:
-            db.close()
-    return 1
-
-
-def retrieve_text() -> list:
-    """Retrieves all stored entries from the database"""
-    db = create_connection()
-    if db is None:
-        return []
-    try:
-        with db.cursor() as cursor:
-            cursor.execute("SELECT words FROM testing")
-            return cursor.fetchall()
-    except psycopg.Error as e:
-        print(f"The error '{e}' occurred")
-        return []
-    except Exception as e:
-        print(f"The error '{e}' occurred")
-        return []
-    finally:
-        if db:
-            db.close()
-
-
 def insert_source(name: str, url: str = None, category: str = None, description: str = None) -> int:
     """Inserts a new news source into the database"""
     db = create_connection()
@@ -341,10 +321,11 @@ def insert_source(name: str, url: str = None, category: str = None, description:
     except psycopg.IntegrityError:
         db.rollback()
         print("Source already exists")
-        # Return the existing source's ID
-        cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
-        result = cursor.fetchone()
-        return result[0] if result else 0
+        # Return the existing source's ID using a fresh cursor.
+        with db.cursor() as cursor:
+            cursor.execute("SELECT id FROM sources WHERE name = %s", [name])
+            result = cursor.fetchone()
+            return result[0] if result else 0
     except Exception as e:
         print(f"The error '{e}' occurred")
         if db:
@@ -547,7 +528,7 @@ def insert_article(source_id, title, link, summary, published_at, description=No
 
     except Exception as e:
         print(f"Error inserting article: {e}")
-        return None
+        raise
 
 def get_articles_by_source(source_id, limit=10):
     """Get recent articles from a specific source"""
@@ -637,6 +618,9 @@ def get_sources_for_user(user_id):
     db = create_connection()
 
     if not db:
+        # None (falsy) so ttl_cache never caches this degraded result - a
+        # 10-second window of "no sources" after a transient DB hiccup.
+        # The /sources route turns None into empty lists for the frontend.
         return None
 
     try:
@@ -690,7 +674,10 @@ def get_sources_for_user(user_id):
     except Exception as e:
         print(e)
 
-        return None
+        return {
+            "subscribed": [],
+            "available": []
+        }
 
     finally:
         db.close()
@@ -714,6 +701,8 @@ def toggle_user_source_subscription(user_id, source_id):
                     WHERE user_id = %s AND source_id = %s
                 """, (user_id, source_id))
                 conn.commit()
+                # Otherwise the sources page keeps showing the old
+                # subscription state for up to the cache TTL.
                 get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
@@ -825,6 +814,7 @@ def get_articles_for_user(
     sort_direction="DESC"
 ):
     """Fetches articles for a user based on their subscribed sources."""
+
     if sort_direction not in ("ASC", "DESC"):
         raise ValueError("Invalid database sort direction")
 
@@ -835,85 +825,211 @@ def get_articles_for_user(
 
     try:
         with db.cursor() as cursor:
-            # Get the user's subscribed source IDs
+
+            ensure_article_feedback_table(cursor)
+
+            # Get subscribed source IDs
             cursor.execute("""
-                SELECT source_id FROM user_sources WHERE user_id = %s
+                SELECT source_id
+                FROM user_sources
+                WHERE user_id = %s
             """, [user_id])
+
             source_ids = [row[0] for row in cursor.fetchall()]
 
             if not source_ids:
-                return []  # User has no subscriptions
+                return []
 
             if selected_source_ids:
-                # Only keep requested sources that belong to this user's subscriptions.
-                requested_source_ids = {int(source_id) for source_id in selected_source_ids}
+                requested_source_ids = {
+                    int(source_id)
+                    for source_id in selected_source_ids
+                }
+
                 source_ids = [
-                    source_id for source_id in source_ids
+                    source_id
+                    for source_id in source_ids
                     if source_id in requested_source_ids
                 ]
 
                 if not source_ids:
                     return []
 
-            # Build the existing query, adding the time condition only when requested.
             query = """
-                SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, s.name as source_name
+                SELECT
+
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+
+                    s.name AS source_name,
+
+                    COUNT(*) FILTER
+                    (WHERE af.reaction='like')
+                    AS like_count,
+
+                    COUNT(*) FILTER
+                    (WHERE af.reaction='dislike')
+                    AS dislike_count,
+
+                    COUNT(*) FILTER
+                    (WHERE af.quality='good')
+                    AS good_count,
+
+                    COUNT(*) FILTER
+                    (WHERE af.quality='poor')
+                    AS poor_count,
+
+                    MAX(
+                        CASE
+                            WHEN af.user_id=%s
+                            THEN af.reaction
+                        END
+                    ) AS user_reaction,
+
+                    MAX(
+                        CASE
+                            WHEN af.user_id=%s
+                            THEN af.quality
+                        END
+                    ) AS user_quality
+
                 FROM articles a
-                JOIN sources s ON a.source_id = s.id
+
+                JOIN sources s
+                    ON a.source_id=s.id
+
+                LEFT JOIN article_feedback af
+                    ON af.article_id=a.id
+
                 WHERE a.source_id = ANY(%s)
             """
-            query_params = [source_ids]
+
+            query_params = [
+                user_id,
+                user_id,
+                source_ids
+            ]
 
             if published_after is not None:
-                query += " AND a.published_at >= %s"
 
-                # published_at is stored as a timezone-naive UTC timestamp.
-                # Remove timezone information after converting the cutoff to UTC.
-                if getattr(published_after, "tzinfo", None) is not None:
-                    published_after = published_after.astimezone(timezone.utc).replace(tzinfo=None)
+                query += """
+                    AND a.published_at >= %s
+                """
 
-                query_params.append(published_after)
+                if getattr(
+                    published_after,
+                    "tzinfo",
+                    None
+                ) is not None:
+
+                    published_after = (
+                        published_after
+                        .astimezone(timezone.utc)
+                        .replace(tzinfo=None)
+                    )
+
+                query_params.append(
+                    published_after
+                )
 
             if isinstance(keyword, str) and keyword.strip():
-                # Search cached titles and summaries without treating %, _ or other
-                # user input as SQL wildcard syntax.
-                keyword = keyword.strip()
-                query += """
-                    AND (
-                        POSITION(LOWER(%s) IN LOWER(a.title)) > 0
-                        OR POSITION(LOWER(%s) IN LOWER(COALESCE(a.summary, ''))) > 0
-                    )
-                """
-                query_params.extend([keyword, keyword])
 
-            # sort_direction is safe to insert because it was checked above.
-            query += f" ORDER BY a.published_at {sort_direction} NULLS LAST LIMIT %s"
+                keyword = keyword.strip()
+
+                query += """
+
+                    AND (
+
+                        POSITION(
+                            LOWER(%s)
+                            IN LOWER(a.title)
+                        ) > 0
+
+                        OR
+
+                        POSITION(
+                            LOWER(%s)
+                            IN LOWER(
+                                COALESCE(a.summary,'')
+                            )
+                        ) > 0
+
+                    )
+
+                """
+
+                query_params.extend([
+                    keyword,
+                    keyword
+                ])
+
+            query += """
+
+                GROUP BY
+
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.link,
+                    a.summary,
+                    a.published_at,
+                    s.name
+
+            """
+
+            query += f"""
+                ORDER BY
+                a.published_at
+                {sort_direction}
+                NULLS LAST
+
+                LIMIT %s
+            """
+
             query_params.append(limit)
 
-            cursor.execute(query, query_params)
+            cursor.execute(
+                query,
+                query_params
+            )
 
-            articles = [
-                {
-                    'id': row[0],
-                    'source_id': row[1],
-                    'title': row[2],
-                    'link': row[3],
-                    'summary': row[4],
-                    'published_at': row[5],
-                    'source_name': row[6]
-                }
-                for row in cursor.fetchall()
-            ]
+            articles = []
+
+            for row in cursor.fetchall():
+
+                articles.append({
+
+                    "id": row[0],
+                    "source_id": row[1],
+                    "title": row[2],
+                    "link": row[3],
+                    "summary": row[4],
+                    "published_at": row[5],
+                    "source_name": row[6],
+
+                    "like_count": row[7],
+                    "dislike_count": row[8],
+                    "good_count": row[9],
+                    "poor_count": row[10],
+
+                    "user_reaction": row[11],
+                    "user_quality": row[12]
+
+                })
 
             return articles
 
     except Exception as e:
         print(f"Error fetching articles for user: {e}")
         return []
+
     finally:
         if db:
             db.close()
-
 
 def get_stale_sources_for_user(user_id, stale_minutes=60):
     """
@@ -1038,6 +1154,191 @@ def get_articles_needing_summary(limit=5):
     except Exception as e:
         print(f"Error getting articles needing summary: {e}")
         return []
+
+    finally:
+        db.close()
+
+def get_article_feedback_counts(article_id):
+    db = create_connection()
+
+    if not db:
+        return {
+            "like": 0,
+            "dislike": 0,
+            "good": 0,
+            "poor": 0
+        }
+
+    try:
+        with db.cursor() as cursor:
+
+            ensure_article_feedback_table(cursor)
+
+            cursor.execute("""
+                SELECT
+
+                    COUNT(*) FILTER
+                    (WHERE reaction='like'),
+
+                    COUNT(*) FILTER
+                    (WHERE reaction='dislike'),
+
+                    COUNT(*) FILTER
+                    (WHERE quality='good'),
+
+                    COUNT(*) FILTER
+                    (WHERE quality='poor')
+
+                FROM article_feedback
+
+                WHERE article_id=%s
+            """, (article_id,))
+
+            row = cursor.fetchone()
+
+            return {
+                "like": row[0],
+                "dislike": row[1],
+                "good": row[2],
+                "poor": row[3]
+            }
+
+    finally:
+        db.close()
+
+def get_user_article_feedback(user_id, article_id):
+
+    db = create_connection()
+
+    if not db:
+        return None
+
+    try:
+
+        with db.cursor() as cursor:
+
+            ensure_article_feedback_table(cursor)
+
+            cursor.execute("""
+
+                SELECT reaction, quality
+
+                FROM article_feedback
+
+                WHERE user_id=%s
+                AND article_id=%s
+
+            """, (user_id, article_id))
+
+            row = cursor.fetchone()
+
+            if not row:
+
+                return {
+                    "reaction": None,
+                    "quality": None
+                }
+
+            return {
+                "reaction": row[0],
+                "quality": row[1]
+            }
+
+    finally:
+        db.close()
+
+
+
+def save_article_feedback(
+    user_id,
+    article_id,
+    feedback_type,
+    feedback_value
+):
+
+    db = create_connection()
+
+    if not db:
+        return {
+            "success": False
+        }
+
+    try:
+
+        with db.cursor() as cursor:
+
+            ensure_article_feedback_table(cursor)
+
+            cursor.execute("""
+
+                INSERT INTO article_feedback
+                (
+                    user_id,
+                    article_id,
+                    reaction,
+                    quality,
+                    updated_at
+                )
+
+                VALUES
+                (
+                    %s,
+                    %s,
+
+                    CASE
+                        WHEN %s='reaction'
+                        THEN %s
+                        ELSE NULL
+                    END,
+
+                    CASE
+                        WHEN %s='quality'
+                        THEN %s
+                        ELSE NULL
+                    END,
+
+                    CURRENT_TIMESTAMP
+                )
+
+                ON CONFLICT(user_id, article_id)
+
+                DO UPDATE SET
+
+                    reaction =
+                        CASE
+                            WHEN EXCLUDED.reaction IS NULL
+                            THEN article_feedback.reaction
+                            ELSE EXCLUDED.reaction
+                        END,
+
+                    quality =
+                        CASE
+                            WHEN EXCLUDED.quality IS NULL
+                            THEN article_feedback.quality
+                            ELSE EXCLUDED.quality
+                        END,
+
+                    updated_at=CURRENT_TIMESTAMP
+
+            """, (
+
+                user_id,
+                article_id,
+
+                feedback_type,
+                feedback_value,
+
+                feedback_type,
+                feedback_value
+
+            ))
+
+            db.commit()
+
+            return {
+                "success": True,
+                "counts": get_article_feedback_counts(article_id)
+            }
 
     finally:
         db.close()
