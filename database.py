@@ -3,6 +3,7 @@ from datetime import timezone
 import os
 
 import psycopg
+from cache import ttl_cache
 
 def create_connection():
     """Create a database connection"""
@@ -51,6 +52,30 @@ def ensure_users_table(cursor):
 
 
 
+# (old_url, new_name, new_url, new_description); None description = keep.
+# All verified working through rss_service.fetch_source on 2026-08-06.
+_SOURCE_FEED_FIXES = [
+    ("https://www.ft.com/home/rss",
+     "Financial Times", "https://www.ft.com/rss/home", None),
+    ("https://www.wsj.com/xml/rss/2.0/home_page.xml",
+     "The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml", None),
+    ("https://www.washingtonpost.com/wp-feeds/national/index.xml",
+     "The Washington Post", "https://feeds.washingtonpost.com/rss/national", None),
+    ("https://www.reuters.com/arc/outbound-rss?service=latest",
+     "Sky News", "https://feeds.skynews.com/feeds/rss/world.xml",
+     "British international news network"),
+    ("https://apnews.com/apf-top-news.rss",
+     "Politico", "https://rss.politico.com/politics-news.xml",
+     "American political journalism"),
+    ("http://espn.go.com/espn/rss/news",
+     "CBS Sports", "https://www.cbssports.com/rss/headlines/",
+     "Sports news coverage"),
+    ("https://www.nationalgeographic.com/news/feed/",
+     "ScienceDaily", "https://www.sciencedaily.com/rss/all.xml",
+     "Science research news"),
+]
+
+
 def ensure_sources_table(cursor):
     """Ensure the sources table exists with all required columns."""
     cursor.execute("""
@@ -68,6 +93,24 @@ def ensure_sources_table(cursor):
     cursor.execute("""
         ALTER TABLE sources ADD COLUMN IF NOT EXISTS last_scraped TIMESTAMP
     """)
+    # Feeds that died upstream: moved (FT, WSJ, WaPo) or killed/bot-walled
+    # entirely (Reuters, AP, ESPN, NatGeo - replaced with comparable working
+    # sources in the same category). Keyed by the old URL so an
+    # already-seeded database gets patched in place, keeping subscriptions
+    # attached via the unchanged source id. Idempotent: once rewritten, the
+    # WHERE clause no longer matches anything.
+    for old_url, new_name, new_url, new_description in _SOURCE_FEED_FIXES:
+        cursor.execute("""
+            UPDATE sources
+            SET name = %s,
+                url = %s,
+                description = COALESCE(%s, description)
+            WHERE url = %s
+              AND NOT EXISTS (
+                  SELECT 1 FROM sources other
+                  WHERE other.name = %s AND other.url <> %s
+              )
+        """, (new_name, new_url, new_description, old_url, new_name, old_url))
 
 
 def ensure_user_sources_table(cursor):
@@ -293,6 +336,7 @@ def insert_source(name: str, url: str = None, category: str = None, description:
             db.close()
 
 
+@ttl_cache(seconds=10)
 def get_all_sources() -> list:
     """Retrieves all news sources from the database"""
     db = create_connection()
@@ -495,7 +539,7 @@ def get_articles_by_source(source_id, limit=10):
                 SELECT id, source_id, title, link, summary, published_at, created_at
                 FROM articles
                 WHERE source_id = %s
-                ORDER BY published_at DESC
+                ORDER BY published_at DESC NULLS LAST
                 LIMIT %s
             """, (source_id, limit))
             return cur.fetchall()
@@ -503,6 +547,7 @@ def get_articles_by_source(source_id, limit=10):
         print(f"Error getting articles by source: {e}")
         return []
 
+@ttl_cache(seconds=3600)
 def get_all_articles(limit=20):
     """Get recent articles from all sources for the dashboard"""
     try:
@@ -512,7 +557,7 @@ def get_all_articles(limit=20):
                 SELECT a.id, a.source_id, a.title, a.link, a.summary, a.published_at, a.created_at, s.name as source_name
                 FROM articles a
                 JOIN sources s ON a.source_id = s.id
-                ORDER BY a.published_at DESC
+                ORDER BY a.published_at DESC NULLS LAST
                 LIMIT %s
             """, (limit,))
             return cur.fetchall()
@@ -551,7 +596,14 @@ def update_article_summary(article_id, summary):
                 # Otherwise a cached dashboard listing keeps showing the old
                 # summary (e.g. "Loading...") for up to its full TTL even
                 # though the real value just changed underneath it.
-                get_all_articles.clear_all()
+                try:
+                    get_all_articles.clear_all()
+                except Exception as cache_error:
+                    # The row is already committed at this point, so a cache
+                    # problem must not turn a successful update into a
+                    # reported failure - worst case the dashboard shows the
+                    # old summary until the TTL expires.
+                    print(f"Cache clear after summary update failed: {cache_error}")
 
             return cur.rowcount > 0
     except Exception as e:
@@ -561,14 +613,15 @@ def update_article_summary(article_id, summary):
 def get_db_connection():
     return create_connection()
 
+@ttl_cache(seconds=10)
 def get_sources_for_user(user_id):
     db = create_connection()
 
     if not db:
-        return {
-            "subscribed": [],
-            "available": []
-        }
+        # None (falsy) so ttl_cache never caches this degraded result - a
+        # 10-second window of "no sources" after a transient DB hiccup.
+        # The /sources route turns None into empty lists for the frontend.
+        return None
 
     try:
         with db.cursor() as cur:
@@ -648,6 +701,9 @@ def toggle_user_source_subscription(user_id, source_id):
                     WHERE user_id = %s AND source_id = %s
                 """, (user_id, source_id))
                 conn.commit()
+                # Otherwise the sources page keeps showing the old
+                # subscription state for up to the cache TTL.
+                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": False
@@ -659,6 +715,7 @@ def toggle_user_source_subscription(user_id, source_id):
                     VALUES (%s, %s)
                 """, (user_id, source_id))
                 conn.commit()
+                get_sources_for_user.invalidate(user_id)
                 return {
                     "success": True,
                     "subscribed": True
@@ -1054,7 +1111,7 @@ def update_source_last_scraped(source_id):
     finally:
         db.close()
 
-def get_articles_needing_summary():
+def get_articles_needing_summary(limit=5):
     """
     Returns articles that have no summary yet.
     """
@@ -1076,8 +1133,8 @@ def get_articles_needing_summary():
                 FROM articles
                 WHERE summary IS NULL OR  char_length(summary) < 12
                 ORDER BY id
-                LIMIT 5;
-            """)
+                LIMIT %s;
+            """, (limit,))
 
             rows = cursor.fetchall()
 

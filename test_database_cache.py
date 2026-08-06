@@ -92,6 +92,27 @@ def test_update_article_summary_does_not_clear_cache_when_no_row_updated(monkeyp
     clear_all_mock.assert_not_called()
 
 
+def test_update_article_summary_still_succeeds_when_cache_clear_fails(monkeypatch):
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 1
+
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value = mock_cursor
+
+    monkeypatch.setattr(database, "create_connection", MagicMock(return_value=mock_conn))
+
+    clear_all_mock = MagicMock(
+        side_effect=AttributeError("'function' object has no attribute 'clear_all'")
+    )
+    monkeypatch.setattr(database.get_all_articles, "clear_all", clear_all_mock)
+
+    result = database.update_article_summary(1, "A real summary.")
+
+    assert result is True
+    clear_all_mock.assert_called_once_with()
+
+
 def test_toggle_user_source_subscription_invalidates_sources_cache(monkeypatch):
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = None  # not subscribed -> will subscribe
