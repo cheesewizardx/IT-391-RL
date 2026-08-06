@@ -5,6 +5,8 @@ from flask import Flask, jsonify, render_template, url_for, redirect, request
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 import flask_login
 import os
+import threading
+import time
 from dotenv import load_dotenv
 import database as db
 from services import article_filter_service
@@ -28,8 +30,44 @@ app.permanent_session_lifetime = timedelta(minutes=30)
 # Import services
 from services.ai_service import ai_service
 from services.rss_service import store_articles_for_source, summarize_pending_articles
-from services.article_service import get_dashboard_articles 
+from services.article_service import get_dashboard_articles
 
+
+# Background summarization routine: while the instance is alive, drain the
+# pending-summary queue every few minutes instead of waiting for manual POSTs
+# to /tasks/summarize. On Cloud Run the thread only gets CPU while requests
+# are in flight, so a Cloud Scheduler cron hitting /tasks/summarize is still
+# the reliable backstop - this just makes summaries land much sooner while
+# people are actually using the site.
+SUMMARY_INTERVAL_SECONDS = int(os.environ.get('SUMMARY_INTERVAL_SECONDS', '180'))
+
+_summarizer_lock = threading.Lock()
+_summarizer_started = False
+
+
+def _summary_worker():
+    while True:
+        try:
+            count = summarize_pending_articles(limit=10)
+            if count:
+                print(f"Background summarizer: summarized {count} articles")
+        except Exception as e:
+            print(f"Background summarizer error: {e}")
+        time.sleep(SUMMARY_INTERVAL_SECONDS)
+
+
+@app.before_request
+def _ensure_background_summarizer():
+    # Started lazily on the first request so the flask debug reloader's
+    # watcher process never spawns a duplicate worker.
+    global _summarizer_started
+    if os.environ.get('ENABLE_SUMMARY_SCHEDULER', '1') != '1':
+        return
+    with _summarizer_lock:
+        if _summarizer_started:
+            return
+        _summarizer_started = True
+    threading.Thread(target=_summary_worker, daemon=True).start()
 
 
 # Main route - shows home page to non-logged-in users
@@ -281,10 +319,24 @@ def logout():
     logout_user()
     return redirect(url_for('home'))
 
-#hidden flask ai summary route
+#hidden flask ai summary route - hit by Cloud Scheduler on a cron to keep
+#summaries flowing without waiting for a user to load the dashboard
 @app.route('/tasks/summarize', methods=['POST'])
 def summarize_task():
-    count = rss_service.summarize_pending_articles()
+    # If TASKS_TOKEN is set (Cloud Run env var), require it so random POSTs
+    # can't burn Gemini quota. Unset = open, same behavior as before.
+    expected_token = os.environ.get('TASKS_TOKEN')
+    if expected_token and request.headers.get('X-Tasks-Token') != expected_token:
+        return jsonify({"error": "unauthorized"}), 403
+
+    try:
+        limit = int(request.args.get('limit', 10))
+    except ValueError:
+        return jsonify({"error": "limit must be an integer"}), 400
+
+    limit = max(1, min(limit, 50))
+
+    count = rss_service.summarize_pending_articles(limit=limit)
     return jsonify({
         "summarized": count
     })

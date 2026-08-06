@@ -17,6 +17,14 @@ HEADERS = {
 }
 
 
+class SummarizationError(Exception):
+    """The Gemini call itself failed (rate limit, outage, empty response).
+
+    Transient: callers should leave the article pending for a retry rather
+    than permanently marking it "Summary Unavailable".
+    """
+
+
 class AIService:
     def __init__(self):
         self.client = None
@@ -58,12 +66,18 @@ class AIService:
                 model="gemini-3.1-flash-lite",
                 contents=f"Summarize in 1-2 sentences:\n\n{article_text}"
             )
-
-            return response.text
-
         except Exception as e:
-            print(f"Summarization failed: {e}")
-            return "Summary unavailable."
+            # Raising (rather than returning a canned string) keeps a
+            # transient failure like a 429 from being written to the DB as
+            # the article's permanent summary.
+            raise SummarizationError(f"Gemini call failed: {e}") from e
+
+        if not response.text or not response.text.strip():
+            # Can happen when the model blocks the content - treat like any
+            # other API-side failure so a NULL/blank never gets stored.
+            raise SummarizationError("Gemini returned an empty response")
+
+        return response.text
 
     def summarize_url(self, url, fallback_text=None):
         fetch_error = None

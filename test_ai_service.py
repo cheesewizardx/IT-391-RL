@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
 
-from services.ai_service import AIService
+from services.ai_service import AIService, SummarizationError
 
 
 def _service_with_stub_summarize(monkeypatch):
@@ -76,3 +76,38 @@ def test_summarize_url_raises_when_fallback_is_also_blank(monkeypatch):
         assert False, "expected an exception to be raised"
     except ValueError:
         pass
+
+
+def _service_with_fake_client():
+    service = AIService()
+    service.client = MagicMock()
+    return service
+
+
+def test_summarize_raises_summarization_error_when_gemini_call_fails():
+    service = _service_with_fake_client()
+    service.client.models.generate_content.side_effect = Exception("429 rate limited")
+
+    try:
+        service.summarize("some article text")
+        assert False, "expected SummarizationError"
+    except SummarizationError as e:
+        assert "429" in str(e)
+
+
+def test_summarize_raises_summarization_error_when_gemini_returns_empty():
+    service = _service_with_fake_client()
+    service.client.models.generate_content.return_value = MagicMock(text="")
+
+    try:
+        service.summarize("some article text")
+        assert False, "expected SummarizationError"
+    except SummarizationError as e:
+        assert "empty" in str(e)
+
+
+def test_summarize_returns_gemini_text_on_success():
+    service = _service_with_fake_client()
+    service.client.models.generate_content.return_value = MagicMock(text="A tidy summary.")
+
+    assert service.summarize("some article text") == "A tidy summary."
