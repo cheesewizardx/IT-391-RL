@@ -33,7 +33,7 @@
 
     body {
       font-family: Arial, sans-serif;
-      max-width: 1200px;
+      max-width: 1360px;
       margin: 40px auto;
       padding: 0 16px;
       line-height: 1.5;
@@ -247,6 +247,35 @@
       background: var(--light-red);
       text-decoration: none;
     }
+    .page-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    }
+    .main-content {
+        flex: 1;
+        min-width: 0;
+    }
+    .sidebar-ad {
+        width: 120px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 20px;
+    }
+    .sidebar-ad img {
+        display: block;
+        width: 120px;
+        height: 600px;
+        object-fit: cover;
+        border: 1px solid var(--border-gray);
+        border-radius: 4px;
+    }
+
+    @media (max-width: 1100px) {
+        .sidebar-ad {
+            display: none;
+        }
+    }
     @media (max-width: 900px) {
       .filter-grid {
         grid-template-columns: 1fr 1fr;
@@ -329,149 +358,158 @@
   </style>
 </head>
 <body data-theme="{{ theme }}">
-  <div class="header">
-    <h1>NoScrollNews</h1>
-    <div class="user-info">
-      <span>Welcome, {{ username }}!</span>
-      <a href="/settings" class="submit-button" style="margin-right: 10px;">Settings</a>
-      <a href="/logout" class="logout-button">Logout</a>
-    </div>
-  </div>
-
-  <section class="filter-panel" aria-labelledby="filter-heading">
-    <h2 id="filter-heading">Filter Your News</h2>
-    <form id="articleFilterForm">
-      <div class="filter-grid">
-        <div class="filter-field">
-          <label for="keywordFilter">Search articles</label>
-          <input
-            type="search"
-            id="keywordFilter"
-            value="{{ selected_keyword }}"
-            placeholder="Search titles and summaries">
+  <div class="page-layout">
+    <main class="main-content">
+      <div class="header">
+        <h1>NoScrollNews</h1>
+        <div class="user-info">
+          <span>Welcome, {{ username }}!</span>
+          <a href="/settings" class="submit-button" style="margin-right: 10px;">Settings</a>
+          <a href="/logout" class="logout-button">Logout</a>
         </div>
+      </div>
 
-        <div class="filter-field">
-          <label for="timeFilter">Published</label>
-          <select id="timeFilter">
-            <option value="all" {% if selected_time_range == 'all' %}selected{% endif %}>Any time</option>
-            <option value="48h" {% if selected_time_range == '48h' %}selected{% endif %}>Past 48 hours</option>
-            <option value="7d" {% if selected_time_range == '7d' %}selected{% endif %}>Past week</option>
-          </select>
-        </div>
-
-        <div class="filter-field">
-          <span class="filter-label">Sources</span>
-          <details class="source-picker" id="sourcePicker">
-            <summary id="sourcePickerLabel">All subscribed sources</summary>
-            <div class="source-options" id="sourceOptions">
-              <span class="muted">Loading sources...</span>
+      <section class="filter-panel" aria-labelledby="filter-heading">
+        <h2 id="filter-heading">Filter Your News</h2>
+        <form id="articleFilterForm">
+          <div class="filter-grid">
+            <div class="filter-field">
+              <label for="keywordFilter">Search articles</label>
+              <input
+                type="search"
+                id="keywordFilter"
+                value="{{ selected_keyword }}"
+                placeholder="Search titles and summaries">
             </div>
-          </details>
-        </div>
 
-        <div class="filter-field">
-          <label for="sortFilter">Sort by</label>
-          <select id="sortFilter">
-            <option value="default" {% if selected_sort_order == 'default' %}selected{% endif %}>Default</option>
-            <option value="newest" {% if selected_sort_order == 'newest' %}selected{% endif %}>Newest first</option>
-            <option value="oldest" {% if selected_sort_order == 'oldest' %}selected{% endif %}>Oldest first</option>
-          </select>
+            <div class="filter-field">
+              <label for="timeFilter">Published</label>
+              <select id="timeFilter">
+                <option value="all" {% if selected_time_range == 'all' %}selected{% endif %}>Any time</option>
+                <option value="48h" {% if selected_time_range == '48h' %}selected{% endif %}>Past 48 hours</option>
+                <option value="7d" {% if selected_time_range == '7d' %}selected{% endif %}>Past week</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <span class="filter-label">Sources</span>
+              <details class="source-picker" id="sourcePicker">
+                <summary id="sourcePickerLabel">All subscribed sources</summary>
+                <div class="source-options" id="sourceOptions">
+                  <span class="muted">Loading sources...</span>
+                </div>
+              </details>
+            </div>
+
+            <div class="filter-field">
+              <label for="sortFilter">Sort by</label>
+              <select id="sortFilter">
+                <option value="default" {% if selected_sort_order == 'default' %}selected{% endif %}>Default</option>
+                <option value="newest" {% if selected_sort_order == 'newest' %}selected{% endif %}>Newest first</option>
+                <option value="oldest" {% if selected_sort_order == 'oldest' %}selected{% endif %}>Oldest first</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" class="submit-button">Apply Filters</button>
+            <a href="{{ url_for('dashboard') }}" class="clear-filter-button">Clear Filters</a>
+          </div>
+        </form>
+      </section>
+
+    <h2>Personalized News Feed</h2>
+
+    {% if error_message %}
+    <div class="card">
+      <p class="muted">{{ error_message }}</p>
+    </div>
+    {% endif %}
+
+    {% if news %}
+      {% for item in news %}
+      <div class="news-item">
+        <div class="news-meta">
+          <span class="news-source">{{ item.source_name }}</span>
+          <span
+            class="muted news-date"
+            data-published-at="{{ item.published_at if item.published_at else '' }}">
+          </span>
+        </div>
+        <h3 class="news-title">{{ item.title }}</h3>
+        <p class="news-summary">{{ item.summary }}</p>
+
+        <a
+          href="{{ item.link }}"
+          class="news-link"
+          target="_blank"
+          rel="noopener noreferrer">
+          Read more...
+        </a>
+
+        <div class="feedback-section" data-article-id="{{ item.id }}">
+          <button
+            type="button"
+            class="feedback-button {% if item.user_reaction == 'like' %}selected{% endif %}"
+            data-feedback-type="reaction"
+            data-feedback-value="like">
+            👍 Like
+            <span class="feedback-count" data-count="like">
+              {{ item.like_count | default(0) }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="feedback-button {% if item.user_reaction == 'dislike' %}selected{% endif %}"
+            data-feedback-type="reaction"
+            data-feedback-value="dislike">
+            👎 Dislike
+            <span class="feedback-count" data-count="dislike">
+              {{ item.dislike_count | default(0) }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="feedback-button {% if item.user_quality == 'good' %}selected{% endif %}"
+            data-feedback-type="quality"
+            data-feedback-value="good">
+            ⭐ Good
+            <span class="feedback-count" data-count="good">
+              {{ item.good_count | default(0) }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="feedback-button {% if item.user_quality == 'poor' %}selected{% endif %}"
+            data-feedback-type="quality"
+            data-feedback-value="poor">
+            🗑️ Poor
+            <span class="feedback-count" data-count="poor">
+              {{ item.poor_count | default(0) }}
+            </span>
+          </button>
+
+          <p class="feedback-message" aria-live="polite"></p>
         </div>
       </div>
-
-      <div class="filter-actions">
-        <button type="submit" class="submit-button">Apply Filters</button>
-        <a href="{{ url_for('dashboard') }}" class="clear-filter-button">Clear Filters</a>
+      {% endfor %}
+    {% else %}
+      {% if not error_message %}
+      <div class="card">
+        <p class="muted">No personalized news articles available yet.</p>
       </div>
-    </form>
-  </section>
+      {% endif %}
+    {% endif %}
+    </main>
 
-<h2>Personalized News Feed</h2>
-
-{% if error_message %}
-<div class="card">
-  <p class="muted">{{ error_message }}</p>
+    <aside class="sidebar-ad">
+        <img src="{{ url_for('static', filename='Resource/AdoftheDay.jpg') }}"
+             alt="Sponsor of the Day">
+    </aside>
 </div>
-{% endif %}
-
-{% if news %}
-  {% for item in news %}
-  <div class="news-item">
-    <div class="news-meta">
-      <span class="news-source">{{ item.source_name }}</span>
-      <span
-        class="muted news-date"
-        data-published-at="{{ item.published_at if item.published_at else '' }}">
-      </span>
-    </div>
-    <h3 class="news-title">{{ item.title }}</h3>
-    <p class="news-summary">{{ item.summary }}</p>
-
-    <a
-      href="{{ item.link }}"
-      class="news-link"
-      target="_blank"
-      rel="noopener noreferrer">
-      Read more...
-    </a>
-
-    <div class="feedback-section" data-article-id="{{ item.id }}">
-      <button
-        type="button"
-        class="feedback-button {% if item.user_reaction == 'like' %}selected{% endif %}"
-        data-feedback-type="reaction"
-        data-feedback-value="like">
-        👍 Like
-        <span class="feedback-count" data-count="like">
-          {{ item.like_count | default(0) }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="feedback-button {% if item.user_reaction == 'dislike' %}selected{% endif %}"
-        data-feedback-type="reaction"
-        data-feedback-value="dislike">
-        👎 Dislike
-        <span class="feedback-count" data-count="dislike">
-          {{ item.dislike_count | default(0) }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="feedback-button {% if item.user_quality == 'good' %}selected{% endif %}"
-        data-feedback-type="quality"
-        data-feedback-value="good">
-        ⭐ Good
-        <span class="feedback-count" data-count="good">
-          {{ item.good_count | default(0) }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="feedback-button {% if item.user_quality == 'poor' %}selected{% endif %}"
-        data-feedback-type="quality"
-        data-feedback-value="poor">
-        🗑️ Poor
-        <span class="feedback-count" data-count="poor">
-          {{ item.poor_count | default(0) }}
-        </span>
-      </button>
-
-      <p class="feedback-message" aria-live="polite"></p>
-    </div>
-  </div>
-  {% endfor %}
-{% else %}
-  {% if not error_message %}
-  <div class="card">
-    <p class="muted">No personalized news articles available yet.</p>
-  </div>
-  {% endif %}
-{% endif %}
 
   <script>
     // Restore selected source checkboxes from URLs such as ?source=1-2-7.
