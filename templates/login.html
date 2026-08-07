@@ -183,7 +183,13 @@
                     })
       });
 
-      const data = await response.json();
+      let data = {}; 
+      
+      try {
+        data = await response.json();
+      } catch (e) {
+        // Ignore if response isn't JSON
+      }
 
                 if (response.ok) {
         window.location.href = "/dashboard";
