@@ -2,11 +2,24 @@ CREATE TABLE testing(
     words VarChar(100)
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
-    username VARCHAR(100) UNIQUE,
-    hashed_password VARCHAR(100)
+    username VARCHAR(64) UNIQUE NOT NULL,
+    email VARCHAR(128),
+    first_name VARCHAR(64),
+    last_name VARCHAR(64),
+    theme VARCHAR(16) DEFAULT 'light',
+    digest_hours INTEGER DEFAULT 48,
+    notifications_enabled BOOLEAN DEFAULT TRUE,
+    user_type_code INTEGER DEFAULT 0
 );
+
+--Account Codes
+--0 Free ACCOUNT (10 sources max, no add hide)
+--1 Paid ACCOUNT tier 1 (+10 sources max, user pics to show or hide add by default, and has ad show/hide button on dash )
+--2 Paid Account tier 2 (+30 Sources Max)
+--99 Admin Account ( unlimited sources , can choose the defualt ad hide or display, can see admin page.  )
+
 
 
 -- Create the sources table
