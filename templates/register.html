@@ -2,10 +2,148 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - News Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NoScrollNews - Register</title>
+    <style>
+        :root {
+            --red: #cc0000;
+            --dark-red: #a80000;
+            --light-red: #fbeaea;
+            --black: #151515;
+            --dark-gray: #333333;
+            --gray: #666666;
+            --light-gray: #f4f4f4;
+            --border-gray: #e3e3e3;
+            --white: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body[data-theme="dark"] {
+            --black: #f5f5f5;
+            --dark-gray: #e1e1e1;
+            --gray: #b8b8b8;
+            --light-gray: #171717;
+            --border-gray: #3a3a3a;
+            --white: #242424;
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 0 16px;
+            line-height: 1.5;
+            color: var(--dark-gray);
+            background-color: var(--light-gray);
+        }
+        
+        .card {
+            padding: 12px 16px;
+            margin-bottom: 12px;
+            background: var(--white);
+            border: 1px solid var(--border-gray);
+            border-radius: 8px;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 40px auto;
+            padding: 30px;
+            background: var(--white);
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+        
+        h1 {
+            color: var(--black);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark-gray);
+        }
+        
+        input[type="text"],
+        input[type="password"],
+        input[type="email"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-gray);
+            border-radius: 4px;
+            font-size: 16px;
+            background: var(--white);
+            color: var(--dark-gray);
+        }
+        
+        input[type="text"]:focus,
+        input[type="password"]:focus,
+        input[type="email"]:focus {
+            outline: none;
+            border-color: var(--red);
+        }
+        
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--red);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            background-color: var(--dark-red);
+        }
+        
+        .login-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .login-link a {
+            color: var(--red);
+            text-decoration: none;
+        }
+        
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+        
+        #message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .error-message {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+        
+        .success-message {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+    </style>
 </head>
 <body>
     <div class="container">
@@ -39,7 +177,9 @@
             <button type="submit">Create Account</button>
         </form>
         
-        <p class="login-link">Already have an account? <a href="{{ url_for('login') }}">Login here</a></p>
+        <div class="login-link">
+            Already have an account? <a href="{{ url_for('login') }}">Login here</a>
+        </div>
         
         <div id="message"></div>
     </div>
@@ -53,6 +193,11 @@
             const email = document.getElementById('email').value;
             const firstName = document.getElementById('first_name').value;
             const lastName = document.getElementById('last_name').value;
+            
+            // Clear previous messages
+            const messageDiv = document.getElementById('message');
+            messageDiv.innerHTML = '';
+            messageDiv.className = '';
             
             const response = await fetch('/register', {
                 method: 'POST',
@@ -71,14 +216,14 @@
             const data = await response.json();
             
             if (response.ok) {
-                document.getElementById('message').innerHTML = 
-                    '<p style="color: green;">Account created successfully! Redirecting to login...</p>';
+                messageDiv.innerHTML = 'Account created successfully! Redirecting to login...';
+                messageDiv.className = 'success-message';
                 setTimeout(() => {
                     window.location.href = '/login';
                 }, 2000);
             } else {
-                document.getElementById('message').innerHTML = 
-                    '<p style="color: red;">Error: ' + data.error + '</p>';
+                messageDiv.innerHTML = 'Error: ' + data.error;
+                messageDiv.className = 'error-message';
             }
         });
     </script>
