@@ -40,3 +40,45 @@ CREATE TABLE IF NOT EXISTS articles (
 
 CREATE INDEX IF NOT EXISTS idx_articles_source_id ON articles(source_id);
 CREATE INDEX IF NOT EXISTS idx_articles_published_at ON articles(published_at);
+
+
+
+CREATE TABLE IF NOT EXISTS article_feedback (
+    id SERIAL PRIMARY KEY,
+
+    user_id INTEGER NOT NULL
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    article_id INTEGER NOT NULL
+        REFERENCES articles(id)
+        ON DELETE CASCADE,
+
+    reaction VARCHAR(10),
+
+    quality VARCHAR(10),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (user_id, article_id),
+
+    CONSTRAINT article_feedback_reaction_check
+        CHECK (
+            reaction IS NULL
+            OR reaction IN ('like', 'dislike')
+        ),
+
+    CONSTRAINT article_feedback_quality_check
+        CHECK (
+            quality IS NULL
+            OR quality IN ('good', 'poor')
+        )
+);
+
+CREATE INDEX IF NOT EXISTS idx_article_feedback_user_id
+ON article_feedback(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_article_feedback_article_id
+ON article_feedback(article_id);
