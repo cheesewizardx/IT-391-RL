@@ -1,4 +1,19 @@
 # IT-391-RL
+
+Standup instructions:
+To stand this website up consider the following steps.
+
+1) create a github repository contaning all files
+2) Create a Google Cloud Run project and link the repostiotory
+3) Enable psql as an addtional cloud service, initialize the psql database and ensure connectivity between the database and site. 
+4) initalize enviromental veraibles 
+	DB_NAME
+	DB_USER
+	DB_PASSWORD
+	INSTANCE_CONNECTION_NAME
+	GEMINI_API_KEY
+5) Create a schedualed task to have a worker vist the route '/tasks/summarize' (reccomend once per 5 mintues)
+
 See SQLINI.txt for commands to initialize the database:
 
 Hashed passwords from bcyrpt are always 60 characters long, so that might be a better number to set it to long term
@@ -11,6 +26,10 @@ Need to change database information to the database you're using in the database
 
 Site URL
 https://it-391-rl-543734906855.europe-west1.run.app/
+
+Old and testing files in the /testing folder
+
+
 
 ======================================================================================
 As of Aug 6th Open/Closed/Progress Task Tree::
